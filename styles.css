@@ -1016,13 +1016,17 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
 }
 .admin-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 235px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 20px;
   align-items: start;
   margin-top: 14px;
 }
-.admin-main { min-width: 0; }
+.admin-main {
+  grid-column: 1;
+  min-width: 0;
+}
 .admin-right-nav {
+  grid-column: 2;
   position: sticky;
   top: 20px;
   background: var(--paper-2);
@@ -1104,8 +1108,10 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
 }
 .admin-pill.ok { background: #e1f5e8; color: #1b6338; }
 .admin-pill.warn { background: #fbe8eb; color: var(--burgundy); }
-@media (max-width: 900px) {
+@media (max-width: 720px) {
   .admin-shell { grid-template-columns: 1fr; }
+  .admin-main,
+  .admin-right-nav { grid-column: auto; }
   .admin-right-nav {
     order: -1;
     position: static;
