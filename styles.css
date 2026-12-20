@@ -1019,7 +1019,7 @@ body:has(section[data-view="admin"]:not([hidden])) .shell {
 }
 .admin-shell {
   display: flex;
-  flex-direction: row;
+  flex-direction: row-reverse;
   align-items: flex-start;
   gap: 20px;
   margin-top: 14px;
