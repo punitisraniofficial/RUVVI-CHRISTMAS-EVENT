@@ -1290,6 +1290,34 @@ function renderAdminRoles() {
     guildTd.append(node('span', inGuild ? 'In Guild' : 'Not In Guild', `admin-pill ${inGuild ? 'ok' : 'warn'}`));
     const roleTd = document.createElement('td');
     roleTd.append(node('span', hasRole ? 'Participant' : 'Missing Role', `admin-pill ${hasRole ? 'ok' : 'warn'}`));
+    const siteRole = p.site_role || 'member';
+    const siteRoleTd = document.createElement('td');
+    const sel = document.createElement('select');
+    sel.className = 'admin-search-input';
+    sel.setAttribute('aria-label', `Site role for ${p.discord_handle || p.discord_id}`);
+    [
+      ['member', 'Member'],
+      ['staff', 'Staff'],
+      ['volunteer', 'Volunteers'],
+      ['admin', 'Admins']
+    ].forEach(([val, label]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      if (val === siteRole) opt.selected = true;
+      sel.append(opt);
+    });
+    sel.addEventListener('change', async () => {
+      sel.disabled = true;
+      await callAdminRpc('admin_update_role', {
+        p_target_discord_id: p.discord_id,
+        p_in_guild: inGuild,
+        p_has_role: hasRole,
+        p_site_role: sel.value
+      });
+      await loadAdminDashboard();
+    });
+    siteRoleTd.append(sel);
     const actTd = document.createElement('td');
     const btn = node('button', (inGuild && hasRole) ? 'Revoke Access' : 'Grant Access', 'btn');
     btn.type = 'button';
@@ -1298,12 +1326,13 @@ function renderAdminRoles() {
       await callAdminRpc('admin_update_role', {
         p_target_discord_id: p.discord_id,
         p_in_guild: !(inGuild && hasRole),
-        p_has_role: !(inGuild && hasRole)
+        p_has_role: !(inGuild && hasRole),
+        p_site_role: sel.value
       });
       await loadAdminDashboard();
     });
     actTd.append(btn);
-    tr.append(node('td', p.discord_handle || '—'), node('td', p.discord_id || '—'), guildTd, roleTd, actTd);
+    tr.append(node('td', p.discord_handle || '—'), node('td', p.discord_id || '—'), guildTd, roleTd, siteRoleTd, actTd);
     return tr;
   }));
 }
@@ -1521,8 +1550,8 @@ async function syncUserProgress() {
       if (!res.ok) return;
       const data = await res.json();
       if (data?.found) {
-        if (data.userId && discordUser.userId !== data.userId) {
-          saveDiscordUser({ ...discordUser, userId: data.userId });
+        if ((data.userId && discordUser.userId !== data.userId) || (data.siteRole && discordUser.siteRole !== data.siteRole)) {
+          saveDiscordUser({ ...discordUser, userId: data.userId || discordUser.userId, siteRole: data.siteRole || 'member' });
         }
         applyServerProgress(data);
       }
