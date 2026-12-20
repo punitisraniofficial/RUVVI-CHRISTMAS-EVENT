@@ -13,7 +13,7 @@ const CONFIG = {
   discordGuildId: '1389929201578278922',
   discordRoleId: '1583925773109039198',
   discordRoleName: 'Christmas Participants',
-  discordInviteUrl: 'https://discord.com/channels/1389929201578278922/1537095135328731146',
+  discordInviteUrl: 'https://discord.gg/gFFer2wm5',
   discordVerifyEndpoint: 'https://grkldzxhvdwiumdwdlus.supabase.co/functions/v1/wbe-discord-auth',
   supabaseUrl: 'https://grkldzxhvdwiumdwdlus.supabase.co',
   supabasePublishableKey: 'sb_publishable_wrjdlii7lmNwAaIq9NUYXg_0XigjCji'
