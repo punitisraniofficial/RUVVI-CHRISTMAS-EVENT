@@ -881,7 +881,7 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
   display: block;
   margin: 0 auto;
   transform: scale(1.5);
-  transform-origin: center -25%;
+  transform-origin: center 25%;
 }
 
 /* ==================== 3x2 COLUMN-MAJOR PUZZLE IMAGE GRID (PC OPTIMISED) ==================== */
