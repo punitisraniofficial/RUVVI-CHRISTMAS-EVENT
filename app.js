@@ -537,13 +537,8 @@ function setupForms() {
   } else {
     mount.append(node('span', 'Registration form not connected', 'badge preview'), node('p', 'The official Google Form will appear here when it’s added. No entries are collected in this preview.', 'muted spaced'));
   }
-  let ticket;
-  try {
-    const u = new URL(CONFIG.artTicketUrl);
-    if (u.origin === 'https://discord.com' && /^\/channels\/\d+\/\d+\/\d+\/?$/.test(u.pathname)) ticket = u;
-  } catch {}
-  if (ticket) $('art-action').append(link(ticket.href, 'Open private submission panel'));
-  else $('art-action').append(node('span', 'Entry link not connected', 'badge preview'));
+  const artBtn = $('art-discord-btn');
+  if (artBtn && CONFIG.discordInviteUrl) artBtn.href = CONFIG.discordInviteUrl;
 }
 
 /* ==================== ROUTE MAP, LIVE TRAIN TRACKER & RIDE TRANSITIONS ==================== */
@@ -1012,11 +1007,6 @@ $('discord-auth-form')?.addEventListener('submit', e => {
 });
 
 const LOCKED_HALLS = {
-  art: {
-    eyebrow: '03 / ORNAMENT JUNCTION · LOCKED',
-    title: 'Christmas Art Contest',
-    message: 'Oops! The competition will begin at 21 December. Please check Discord for announcements!'
-  },
   minecraft: {
     eyebrow: '04 / BLOCKWOOD TERMINAL · LOCKED',
     title: 'Minecraft Community Registration',

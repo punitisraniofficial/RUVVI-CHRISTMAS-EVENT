@@ -410,6 +410,62 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   aspect-ratio: 5/4; border: 3px double #b6946b; background: var(--cream);
   display: grid; place-items: center; text-align: center; font-family: var(--serif); font-size: 0.86rem;
 }
+.art-winner-card {
+  aspect-ratio: auto;
+  min-height: 170px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+}
+.winner-rank {
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--burgundy);
+}
+.winner-qmark {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px dashed #b6946b;
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  font-family: var(--serif);
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--pine);
+}
+.winner-prize {
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.art-rules-block h4 {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--burgundy);
+  margin-bottom: 6px;
+}
+.art-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.art-hard-rules li { font-weight: 600; color: var(--pine); }
+@media (max-width: 640px) {
+  .art-winners-grid { grid-template-columns: 1fr; }
+}
 .pixel-poster {
   display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 14px;
   padding: 20px; background: var(--pine); color: #fff; border-radius: 8px; margin-bottom: 14px;
