@@ -640,13 +640,23 @@ const introScreen = $('ruvvi-intro-screen');
 const authScreen = $('discord-auth-screen');
 const notInGngScreen = $('not-in-gng-screen');
 
+function getDiscordToken() {
+  try { return localStorage.getItem(discordTokenKey) || sessionStorage.getItem(discordTokenKey) || ''; }
+  catch { return ''; }
+}
+
 function saveDiscordUser(user, accessToken = null) {
   discordUser = user;
   try {
     if (user) localStorage.setItem(discordUserKey, JSON.stringify(user));
     else localStorage.removeItem(discordUserKey);
-    if (accessToken) sessionStorage.setItem(discordTokenKey, accessToken);
-    else if (!user) sessionStorage.removeItem(discordTokenKey);
+    if (accessToken) {
+      localStorage.setItem(discordTokenKey, accessToken);
+      sessionStorage.setItem(discordTokenKey, accessToken);
+    } else if (!user) {
+      localStorage.removeItem(discordTokenKey);
+      sessionStorage.removeItem(discordTokenKey);
+    }
   } catch {}
   renderAuthStatus();
 }
@@ -899,7 +909,10 @@ async function verifyDiscordToken(accessToken) {
     const target = pendingHallTarget;
     pendingHallTarget = null;
     try { sessionStorage.removeItem('wbe-pending-hall'); } catch {}
-    if (target && destinations[target]) {
+    if (target === 'admin') {
+      location.hash = 'admin';
+      navigate(true);
+    } else if (target && destinations[target]) {
       currentStation = target;
       startRideScreen(target, false);
     }
@@ -976,10 +989,14 @@ function showLockedHallDialog(key) {
 }
 
 async function loadAdminDashboard() {
-  const token = sessionStorage.getItem(discordTokenKey);
+  const token = getDiscordToken();
   const statusEl = $('admin-status-text');
-  if (!token || !discordUser?.isAdmin) {
+  if (!discordUser?.isAdmin) {
     location.hash = 'tickets';
+    return;
+  }
+  if (!token) {
+    openDiscordAuthScreen('admin');
     return;
   }
   if (statusEl) statusEl.textContent = 'Loading live logs from Supabase…';
@@ -1033,15 +1050,34 @@ async function loadAdminDashboard() {
 
 $('btn-refresh-admin')?.addEventListener('click', loadAdminDashboard);
 
+$('nav-admin-btn')?.addEventListener('click', event => {
+  if (!discordUser?.isAdmin) return;
+  if (!getDiscordToken()) {
+    event.preventDefault();
+    openDiscordAuthScreen('admin');
+    return;
+  }
+  if (location.hash === '#admin') {
+    event.preventDefault();
+    navigate(true);
+  }
+});
+
 // Override navigate so intro screen & auth screens behave cleanly
 const _origNavigate = navigate;
 navigate = function(focus = false) {
   const requested = location.hash.slice(1);
   const page = Object.hasOwn(ids, requested) ? requested : null;
-  if (page === 'admin' && !(discordUser?.isAdmin && sessionStorage.getItem(discordTokenKey))) {
-    history.replaceState(null, '', '#tickets');
-    _origNavigate(focus);
-    return;
+  if (page === 'admin') {
+    if (!discordUser?.isAdmin) {
+      history.replaceState(null, '', '#tickets');
+      _origNavigate(focus);
+      return;
+    }
+    if (!getDiscordToken()) {
+      openDiscordAuthScreen('admin');
+      return;
+    }
   }
   if (page && Object.hasOwn(LOCKED_HALLS, page)) {
     history.replaceState(null, '', '#tickets');
