@@ -125,26 +125,61 @@ function setupForms(){
 }
 const links=[...document.querySelectorAll('[data-page]')],views=[...document.querySelectorAll('[data-view]')];
 const ids={puzzles:'puzzles-title',hunt:'hunt-title',art:'art-title',minecraft:'mc-title',credits:'credits-title',schedule:'schedule-title',team:'team-title'};
-let current;
+const destinations={
+ puzzles:['Advent Hall','Ruvvi’s Puzzles'],
+ hunt:['Lookout Spire Station','Christmas Treasure Hunt'],
+ art:['Ornament Junction','Christmas Art Contest'],
+ minecraft:['Blockwood Terminal','Minecraft Community']
+};
+const counter=$('ticket-counter'),ride=$('fiesta-ride');
+let current,rideTimer,rideTarget;
+function cancelRide(){
+ clearTimeout(rideTimer);rideTarget=null;ride.classList.remove('is-running');
+ if(ride.open)ride.close();
+}
 function navigate(focus=false){
  const requested=location.hash.slice(1);
- const next=Object.hasOwn(ids,requested)?requested:null;
- $('map').hidden=Boolean(next);
- $('event-content').hidden=!next;
- for(const v of views)v.hidden=v.dataset.view!==next;
+ const page=Object.hasOwn(ids,requested)?requested:null;
+ const next=page||(requested==='map'?'map':'tickets');
+ counter.hidden=next!=='tickets';
+ $('map').hidden=next!=='map';
+ $('event-content').hidden=!page;
+ for(const v of views)v.hidden=v.dataset.view!==page;
  for(const a of links){if(a.dataset.page===next)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
- if(focus)$(next?ids[next]:'title')?.focus();
+ if(focus)$(page?ids[page]:next==='map'?'title':'ticket-station-title')?.focus();
  current=next;
 }
-window.addEventListener('hashchange',()=>navigate(true));
-links.forEach(a=>a.addEventListener('click',()=>{if(current===a.dataset.page)$(ids[current])?.focus()}));
+function finishRide(){
+ const target=rideTarget;
+ if(!target)return;
+ cancelRide();
+ location.hash=target;
+}
+window.addEventListener('hashchange',()=>{if(rideTarget)cancelRide();navigate(true)});
+$('skip-ride').addEventListener('click',finishRide);
+ride.addEventListener('cancel',event=>{event.preventDefault();finishRide()});
+links.forEach(a=>a.addEventListener('click',event=>{
+ const target=a.dataset.page;
+ if(current===target){$(ids[current])?.focus();return;}
+ if(!a.hasAttribute('data-ride')||!Object.hasOwn(destinations,target)||reduce.matches||event.defaultPrevented||
+     event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||typeof ride.showModal!=='function')return;
+ event.preventDefault();
+ if(ride.open)return;
+ rideTarget=target;
+ $('ride-title').textContent=destinations[target][0];
+ $('ride-event').textContent=destinations[target][1];
+ ride.showModal();
+ $('skip-ride').focus({preventScroll:true});
+ ride.classList.add('is-running');
+ rideTimer=setTimeout(finishRide,1500);
+}));
 navigate();
 renderPuzzles();renderRooms();setupForms();
 const intro=$('intro'),introStage=$('intro-stage'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let introTimer,frame;
 function stopIntroPlayback(){clearTimeout(introTimer);cancelAnimationFrame(frame);introStage.classList.remove('playing')}
 function startIntroPlayback(){stopIntroPlayback();frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{if(!intro.open||document.hidden)return;introStage.classList.add('playing');introTimer=setTimeout(()=>{if(intro.open)intro.close()},2800)})})}
-let pending=!reduce.matches&&(!location.hash||location.hash==='#map');
+let pending=false; // The ticket counter is the first screen. The logo can still be replayed from the map.
 function playIntro(){if(intro.open||document.hidden)return;pending=false;intro.showModal();startIntroPlayback()}
 $('replay').addEventListener('click',playIntro);
 intro.addEventListener('close',stopIntroPlayback);

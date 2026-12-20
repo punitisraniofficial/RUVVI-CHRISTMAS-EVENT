@@ -463,3 +463,61 @@ body:has(#event-content [data-view=schedule]:not([hidden])){--event-surround:#e5
 body:has(#event-content [data-view=team]:not([hidden])){--event-surround:#ebe8f3;--event-paper:#f4f0f9}
 body:has(#event-content:not([hidden])){background:var(--event-surround,#eef1f4)}
 #event-content .panel{background:var(--event-paper,#fdf8ed)}
+
+/* Winter Burrow ticket hall */
+body:has(#ticket-counter:not([hidden])){background:#eef1f6}
+.ticket-station{max-width:1050px;margin:0 auto;border:1px solid #c6cbd3;border-radius:9px;background:#dce5f0;padding:clamp(16px,3.5vw,40px);color:#273c4a}
+.ticket-mast{text-align:center;max-width:max-content;margin:0 auto clamp(17px,3vw,32px);padding:9px clamp(16px,5vw,43px) 10px;background:#fbefda;border:1px solid #af8967;border-radius:5px;color:#613447}
+.ticket-mast p:first-child{font-weight:750;letter-spacing:.10em;text-transform:uppercase;font-size:.68rem;color:#3f5b52}
+.ticket-mast h1{font:700 clamp(1.5rem,4.5vw,2.75rem)/1.04 var(--serif);margin:4px 0}
+.ticket-mast p:last-child{font-size:.82rem;font-weight:660}
+.ticket-hall{display:grid;grid-template-columns:minmax(225px,.9fr) minmax(0,1.2fr);gap:clamp(13px,3.5vw,38px);align-items:center}
+.ruvvi-booth{margin:0;overflow:hidden;border-radius:6px;background:#edf2f7;border:1px solid #b5c3d1;padding:clamp(9px,2vw,15px)}
+.booth-frame{position:relative;width:min(100%,330px);margin:auto;border:2px solid #503c47;border-radius:5px 5px 3px 3px;background:#885a51;overflow:hidden}
+.booth-awning{height:24px;background:repeating-linear-gradient(90deg,#723849 0 35px,#f2e0c5 35px 70px);border-bottom:2px solid #563c49}
+.booth-sign{position:relative;z-index:2;display:table;margin:7px auto -4px;border:1px solid #c99970;padding:3px 10px;background:#634052;color:#fff4e0;font:700 .93rem var(--serif);border-radius:3px}
+.booth-window{position:relative;isolation:isolate;overflow:hidden;margin:0 9px;height:clamp(135px,23vw,237px);border:2px solid #63424b;background:#d1deed;display:grid;place-items:start center}
+.booth-hills{width:100%;height:100%;position:absolute;inset:0;z-index:-1}
+.booth-window img{display:block;object-fit:contain;width:min(87%,262px);height:auto;margin-top:0}
+.booth-desk{position:relative;margin-top:-13px;padding:11px 6px 12px;text-align:center;background:#713b4b;border-top:5px solid #9e695b}
+.booth-paper{border:1px solid #d1a579;border-radius:2px;background:#fbefd7;color:#624756;padding:3px 8px;font-size:.72rem;font-weight:750;letter-spacing:.035em}
+.ruvvi-booth figcaption{text-align:center;margin:10px 0 0;color:#423c52;font:700 clamp(.92rem,2vw,1.15rem) var(--serif)}
+.ruvvi-booth figcaption span{white-space:nowrap;font-weight:400}
+.ticket-departures{min-width:0}
+.ticket-departures h2{font:700 clamp(1.46rem,3vw,2rem)/1.09 var(--serif);color:#263c4c}
+.ticket-departures>p{margin:4px 0 12px;color:#445767;font-size:.92rem}
+.ticket-options{display:grid;gap:8px}
+.ticket-options a{display:flex;align-items:stretch;justify-content:space-between;min-height:58px;text-decoration:none;background:#f9f0dd;color:#64354a;border:1px solid #b28c69;border-radius:5px}
+.ticket-options a:nth-child(even){color:#2d5448}
+.ticket-options a div{display:grid;align-content:center;gap:2px;padding:7px 10px;min-width:0}
+.ticket-options a strong{font:700 clamp(1rem,2.1vw,1.24rem)/1.13 var(--serif)}
+.ticket-options a small{font-size:.75rem;color:#4d5960;font-weight:650}
+.ticket-options a>span{display:grid;align-content:center;flex:0 0 auto;text-align:center;padding:6px 10px;border-left:1px dashed #c3a17d;color:#604858;font-size:.75rem;font-weight:720}
+.ticket-options a:hover,.ticket-options a:focus-visible{background:#fff8ea;border-color:#754556}
+.ticket-options a:focus-visible,.ticket-utilities a:focus-visible,.ride-actions button:focus-visible{outline:2px solid #2d5975;outline-offset:3px}
+.ticket-utilities{display:flex;flex-wrap:wrap;gap:0 12px;margin:7px 0 0}
+.ticket-utilities a{display:inline-flex;align-items:center;min-height:43px;color:#304c65;text-underline-offset:3px;font-size:.82rem;font-weight:660}
+#event-content .subnav>div{display:flex;flex-wrap:wrap;gap:6px}
+#event-content .subnav .ticket-back{font-size:.85rem}
+.ride{padding:0;border:1px solid #ad8d73;border-radius:8px;width:min(540px,calc(100% - 26px));max-height:calc(100% - 22px);overflow:auto;background:#fbf2df;color:#2d4150}
+.ride::backdrop{background:#202e46b8}
+.ride-ticket{position:relative;margin:13px;padding:12px 72px 11px 13px;border:1px dashed #b28d68;background:#fff7e6;color:#66364c;border-radius:3px}
+.ride-ticket h2{font:700 clamp(1.3rem,5vw,2.05rem)/1.1 var(--serif);margin:3px 0}
+.ride-ticket p{font-size:.78rem;color:#504853}
+.ride-stamp{position:absolute;right:10px;top:50%;transform:translateY(-50%) rotate(-9deg);border:1px solid #ae7a65;border-radius:3px;text-align:center;padding:4px;color:#66364c;font-size:.65rem;font-weight:780;line-height:1.1;text-transform:uppercase}
+.ride-window{height:117px;position:relative;overflow:hidden;background:#d8e3f2}
+.ride-scenery{position:absolute;inset:0;width:100%;height:100%}
+.ride-rail{position:absolute;left:0;right:0;height:11px;bottom:13px;background:repeating-linear-gradient(95deg,#b18970 0 3px,#e1cbb3 3px 14px);border-block:2px solid #886e70}
+.ride-engine{position:absolute;bottom:15px;left:0;width:clamp(114px,35%,176px);height:auto}
+.ride.is-running .ride-engine{animation:ride-across 1.43s cubic-bezier(.23,.03,.64,1) forwards}
+@keyframes ride-across{from{left:-33%}to{left:101%}}
+.ride-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 13px;color:#4c5a63;font-size:.8rem}
+.ride-actions button{min-height:44px;padding:4px 9px;border:1px solid #b28d68;border-radius:4px;background:#fff8e8;color:#64354a;font-weight:750;cursor:pointer}
+@media(max-width:725px){
+ .ticket-station{padding:13px 11px}.ticket-hall{grid-template-columns:1fr;gap:14px}
+ .ruvvi-booth{width:min(100%,400px);margin:auto;padding:8px}
+ .booth-frame{max-width:240px}.booth-window{height:125px}.booth-window img{max-width:170px}.booth-awning{height:15px}
+ .booth-desk{padding:6px;margin-top:-9px}.ruvvi-booth figcaption{margin-top:6px}
+ .ticket-options a{min-height:54px}.ticket-mast{margin-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){.ride.is-running .ride-engine{animation:none;left:35%}}
