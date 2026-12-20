@@ -528,14 +528,70 @@ function setupForms() {
     if (u.origin === 'https://docs.google.com' && /^\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+\/viewform\/?$/.test(u.pathname)) form = u;
   } catch {}
   const mount = $('minecraft-form');
-  if (form) {
-    const embed = new URL(form);
-    embed.searchParams.set('embedded', 'true');
-    const f = node('iframe', '', 'form-frame');
-    f.src = embed.href; f.title = 'Minecraft community submission form'; f.loading = 'lazy';
-    mount.append(f, link(form.href, 'Open in Google Forms'));
-  } else {
-    mount.append(node('span', 'Registration form not connected', 'badge preview'), node('p', 'The official Google Form will appear here when it’s added. No entries are collected in this preview.', 'muted spaced'));
+  if (mount) {
+    mount.innerHTML = `
+      <h3>Minecraft Community Registration</h3>
+      <p class="muted spaced">Submit your Minecraft IGN to join Blockwood Terminal. Submissions sync live to the Master Dashboard.</p>
+      <form id="mc-reg-form" class="spaced" style="display:grid;gap:12px;max-width:480px;">
+        <label style="display:grid;gap:4px;">
+          <span style="font-weight:600;font-size:0.88rem;">Minecraft Username (IGN)</span>
+          <input id="mc-ign-input" type="text" required maxlength="32" placeholder="e.g. RuvviBuilder" style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);font:inherit;">
+        </label>
+        <label style="display:grid;gap:4px;">
+          <span style="font-weight:600;font-size:0.88rem;">Minecraft Edition</span>
+          <select id="mc-edition-select" style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);font:inherit;background:#fff;">
+            <option value="Java Edition">Java Edition</option>
+            <option value="Bedrock Edition">Bedrock Edition</option>
+          </select>
+        </label>
+        <label style="display:grid;gap:4px;">
+          <span style="font-weight:600;font-size:0.88rem;">Notes (Optional)</span>
+          <input id="mc-notes-input" type="text" maxlength="120" placeholder="Team preference or timezone…" style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);font:inherit;">
+        </label>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button type="submit" id="mc-reg-submit" class="btn primary">Register for Minecraft Community</button>
+          <span id="mc-reg-status" class="muted" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+    `;
+    $('mc-reg-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const ign = ($('mc-ign-input')?.value || '').trim();
+      const edition = $('mc-edition-select')?.value || 'Java Edition';
+      const notes = ($('mc-notes-input')?.value || '').trim();
+      const btn = $('mc-reg-submit');
+      const status = $('mc-reg-status');
+      if (!ign) return;
+      if (btn) btn.disabled = true;
+      if (status) status.textContent = 'Submitting registration…';
+      try {
+        const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/submit_mc_registration`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: CONFIG.supabasePublishableKey,
+            'Content-Profile': 'fiesta',
+            'Accept-Profile': 'fiesta'
+          },
+          body: JSON.stringify({
+            p_discord_id: discordUser?.discordId || '',
+            p_discord_handle: discordUser?.handle || 'Guest',
+            p_minecraft_ign: ign,
+            p_game_mode: edition,
+            p_notes: notes
+          })
+        });
+        if (!res.ok) throw new Error('Registration failed');
+        if (status) status.textContent = '✓ Registered! Synced to Master Dashboard.';
+        $('mc-reg-form')?.reset();
+        broadcastRealtimeSync('progress_updated');
+        if (discordUser?.isAdmin) loadAdminDashboard();
+      } catch {
+        if (status) status.textContent = 'Could not submit registration. Please try again.';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
   }
   const artBtn = $('art-discord-btn');
   if (artBtn && CONFIG.discordInviteUrl) artBtn.href = CONFIG.discordInviteUrl;
@@ -1015,8 +1071,9 @@ const LOCKED_HALLS = {
   },
   minecraft: {
     eyebrow: '04 / BLOCKWOOD TERMINAL · LOCKED',
-    title: 'Minecraft Community Registration',
-    message: 'Oops! Registration will begin at 21 December. Please check Discord for announcements!'
+    title: 'Minecraft Community',
+    message: 'Oops! Registration will begin soon. Please check Discord for announcements!',
+    adminPreview: true
   }
 };
 
@@ -1288,7 +1345,7 @@ function renderAdminMcRegistrations() {
   const rows = (adminCache.mcRegistrations || []).filter(r => statusFilter === 'all' || r.status === statusFilter);
   if (!rows.length) {
     const tr = document.createElement('tr');
-    const td = node('td', 'No Minecraft / Among Us registrations yet.', 'muted');
+    const td = node('td', 'No Minecraft registrations yet.', 'muted');
     td.colSpan = 7;
     tr.append(td);
     tbody.replaceChildren(tr);
@@ -1310,8 +1367,8 @@ function renderAdminMcRegistrations() {
       node('td', r.discord_handle || '—'),
       node('td', r.discord_id || '—'),
       node('td', r.minecraft_ign || '—'),
-      node('td', r.among_us_name || '—'),
-      node('td', r.game_mode || 'Both'),
+      node('td', r.game_mode || 'Java Edition'),
+      node('td', r.notes || '—'),
       node('td', r.status || 'pending'),
       actTd
     );
