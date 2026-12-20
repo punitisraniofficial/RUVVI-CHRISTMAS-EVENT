@@ -496,7 +496,7 @@ const links = [...document.querySelectorAll('[data-page]')];
 const views = [...document.querySelectorAll('[data-view]')];
 const ids = {
   puzzles: 'puzzles-title', hunt: 'hunt-title', art: 'art-title',
-  minecraft: 'mc-title', credits: 'credits-title', schedule: 'schedule-title', team: 'team-title'
+  minecraft: 'mc-title', admin: 'admin-title', credits: 'credits-title', schedule: 'schedule-title', team: 'team-title'
 };
 const destinations = {
   puzzles:   { num: '01', station: 'Advent Hall',           event: 'Ruvvi’s Puzzles',         x: 20 },
@@ -627,6 +627,7 @@ window.addEventListener('hashchange', () => {
 $('skip-ride').addEventListener('click', finishRide);
 
 const discordUserKey = 'wbe-discord-user-v1';
+const discordTokenKey = 'wbe-discord-token-v1';
 let discordUser = (() => {
   try { return JSON.parse(localStorage.getItem(discordUserKey) || 'null'); }
   catch { return null; }
@@ -636,24 +637,29 @@ const introScreen = $('ruvvi-intro-screen');
 const authScreen = $('discord-auth-screen');
 const notInGngScreen = $('not-in-gng-screen');
 
-function saveDiscordUser(user) {
+function saveDiscordUser(user, accessToken = null) {
   discordUser = user;
   try {
     if (user) localStorage.setItem(discordUserKey, JSON.stringify(user));
     else localStorage.removeItem(discordUserKey);
+    if (accessToken) sessionStorage.setItem(discordTokenKey, accessToken);
+    else if (!user) sessionStorage.removeItem(discordTokenKey);
   } catch {}
   renderAuthStatus();
 }
 
 function renderAuthStatus() {
   const bar = $('auth-status-bar');
+  const adminBtn = $('nav-admin-btn');
   if (!bar) return;
   if (discordUser?.handle && discordUser?.verified) {
     bar.hidden = false;
     const shortUid = discordUser.userId ? ` · ID: ${String(discordUser.userId).slice(0, 8)}` : '';
     $('auth-user-label').textContent = `Discord: ${discordUser.handle}${shortUid} · Christmas Participants`;
+    if (adminBtn) adminBtn.hidden = !discordUser.isAdmin;
   } else {
     bar.hidden = true;
+    if (adminBtn) adminBtn.hidden = true;
   }
 }
 
@@ -867,8 +873,9 @@ async function verifyDiscordToken(accessToken) {
       discordId: res.discordId,
       handle: res.handle,
       avatarUrl: res.avatarUrl,
+      isAdmin: Boolean(res.isAdmin),
       verified: true
-    });
+    }, token);
     if (res.progress) {
       if (Array.isArray(res.progress.puzzles)) state.puzzles = [...new Set([...state.puzzles, ...res.progress.puzzles])];
       if (Array.isArray(res.progress.rooms)) state.rooms = [...new Set([...state.rooms, ...res.progress.rooms])];
@@ -953,11 +960,78 @@ function showLockedHallDialog(key) {
   $('close-locked-dialog')?.focus();
 }
 
+async function loadAdminDashboard() {
+  const token = sessionStorage.getItem(discordTokenKey);
+  const statusEl = $('admin-status-text');
+  if (!token || !discordUser?.isAdmin) {
+    location.hash = 'tickets';
+    return;
+  }
+  if (statusEl) statusEl.textContent = 'Loading live logs from Supabase…';
+  try {
+    const res = await fetch(CONFIG.discordVerifyEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+      },
+      body: JSON.stringify({ action: 'admin_dashboard', accessToken: token })
+    });
+    if (!res.ok) {
+      if (statusEl) statusEl.textContent = 'Access denied (restricted to ruvvich & kenkaneki).';
+      return;
+    }
+    const data = await res.json();
+    if (statusEl) statusEl.textContent = `Signed in as Admin ${data.admin} · Live fiesta schema logs`;
+
+    const stats = [
+      ['Total Passengers', (data.passengers || []).length],
+      ['Login Events', (data.loginLogs || []).length],
+      ['Submissions', (data.submissions || []).length],
+      ['Activity Events', (data.activityLogs || []).length]
+    ];
+    $('admin-stats').replaceChildren(...stats.map(([label, val]) => {
+      const card = node('div', '', 'admin-stat-card');
+      card.append(node('small', label), node('strong', String(val)));
+      return card;
+    }));
+
+    const fmt = iso => iso ? new Date(iso).toLocaleString() : '—';
+    const makeRows = (rows, cols) => rows.map(r => {
+      const tr = document.createElement('tr');
+      cols.forEach(c => tr.append(node('td', String(c(r) ?? '—'))));
+      return tr;
+    });
+
+    $('admin-passengers').replaceChildren(...makeRows(data.passengers || [], [
+      r => r.discord_handle, r => r.discord_id, r => r.pieces_collected ?? 0, r => r.total_score ?? 0, r => fmt(r.last_seen_at)
+    ]));
+    $('admin-submissions').replaceChildren(...makeRows(data.submissions || [], [
+      r => r.discord_id, r => r.discord_handle, r => r.puzzle_id, r => r.selected_answer, r => r.is_correct ? '✓ Correct' : '✕ Wrong', r => fmt(r.created_at)
+    ]));
+    $('admin-logins').replaceChildren(...makeRows(data.loginLogs || [], [
+      r => r.discord_handle || '—', r => r.discord_id || '—', r => r.status, r => fmt(r.created_at)
+    ]));
+    $('admin-activity').replaceChildren(...makeRows(data.activityLogs || [], [
+      r => r.discord_handle, r => r.event_type, r => r.station_key || '—', r => fmt(r.created_at)
+    ]));
+  } catch {
+    if (statusEl) statusEl.textContent = 'Could not load admin dashboard.';
+  }
+}
+
+$('btn-refresh-admin')?.addEventListener('click', loadAdminDashboard);
+
 // Override navigate so intro screen & auth screens behave cleanly
 const _origNavigate = navigate;
 navigate = function(focus = false) {
   const requested = location.hash.slice(1);
   const page = Object.hasOwn(ids, requested) ? requested : null;
+  if (page === 'admin' && !(discordUser?.isAdmin && sessionStorage.getItem(discordTokenKey))) {
+    history.replaceState(null, '', '#tickets');
+    _origNavigate(focus);
+    return;
+  }
   if (page && Object.hasOwn(LOCKED_HALLS, page)) {
     history.replaceState(null, '', '#tickets');
     _origNavigate(focus);
@@ -972,6 +1046,7 @@ navigate = function(focus = false) {
   if (authScreen) authScreen.hidden = true;
   if (notInGngScreen) notInGngScreen.hidden = true;
   _origNavigate(focus);
+  if (page === 'admin') loadAdminDashboard();
 };
 
 links.forEach(a => a.addEventListener('click', event => {

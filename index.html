@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 <canvas id="snow-canvas" aria-hidden="true"></canvas>
 <main class="shell">
-  <div class="auth-status-bar" id="auth-status-bar" hidden><span id="auth-user-label"></span><button type="button" class="link-btn" id="btn-signout">Sign out</button></div>
+  <div class="auth-status-bar" id="auth-status-bar" hidden><span id="auth-user-label"></span><a href="#admin" id="nav-admin-btn" class="link-btn" hidden>Master Dashboard</a><button type="button" class="link-btn" id="btn-signout">Sign out</button></div>
 
   <!-- ==================== 0. STARTING LOGO SCREEN ==================== -->
   <section class="intro-screen" id="ruvvi-intro-screen" aria-label="Ruvvi Frosty Christmas Logo">
@@ -505,6 +505,34 @@
       <div id="minecraft-form" class="surface form-panel"></div>
     </section>
 
+    <section class="panel" data-view="admin" aria-labelledby="admin-title" hidden>
+      <div class="section-head">
+        <div>
+          <p class="chapter">RESTRICTED · RUVVICH &amp; KENKANEKI ONLY</p>
+          <h2 id="admin-title" tabindex="-1">Master Event Dashboard</h2>
+          <p class="muted" id="admin-status-text">Live logs from Supabase <code>fiesta</code> schema.</p>
+        </div>
+        <button type="button" class="btn primary" id="btn-refresh-admin">Refresh Logs</button>
+      </div>
+      <div class="admin-stats-grid" id="admin-stats"></div>
+      <div class="surface spaced">
+        <h3>Passengers &amp; Pieces Collected</h3>
+        <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Discord ID</th><th>Pieces</th><th>Score</th><th>Last Seen</th></tr></thead><tbody id="admin-passengers"></tbody></table></div>
+      </div>
+      <div class="surface spaced">
+        <h3>Puzzle &amp; Hunt Submissions</h3>
+        <div class="table-scroll"><table class="spaced"><thead><tr><th>Discord ID</th><th>Handle</th><th>Item</th><th>Answer</th><th>Result</th><th>Timestamp</th></tr></thead><tbody id="admin-submissions"></tbody></table></div>
+      </div>
+      <div class="surface spaced">
+        <h3>Login Logs</h3>
+        <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Discord ID</th><th>Status</th><th>Timestamp</th></tr></thead><tbody id="admin-logins"></tbody></table></div>
+      </div>
+      <div class="surface spaced">
+        <h3>Activity Logs</h3>
+        <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Event</th><th>Station</th><th>Timestamp</th></tr></thead><tbody id="admin-activity"></tbody></table></div>
+      </div>
+    </section>
+
     <section class="panel" data-view="credits" aria-labelledby="credits-title" hidden>
       <div class="section-head"><div><p class="chapter">A postcard from the Burrow</p><h2 id="credits-title" tabindex="-1">Credits</h2><p class="muted">For everyone who made a clue, shared artwork, joined a game, or helped make the Fiesta happen.</p></div></div>
       <div class="postcard"><div><h3>Thank you for riding!</h3><p class="spaced">Winter Burrow Express · Nanase Ruvvi’s Community · December 2026.</p></div><img class="stamp-img" src="assets/credits-postcard.jpeg" alt="Winter Burrow postcard stamp"></div>
@@ -777,6 +805,6 @@
   <a href="#team" data-page="team"><span aria-hidden="true">👥</span><small>Team</small></a>
 </nav>
 
-<script src="app.js?v=32"></script></script></script>
+<script src="app.js?v=33"></script></script></script>
 </body>
 </html>
