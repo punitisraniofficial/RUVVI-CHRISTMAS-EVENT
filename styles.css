@@ -878,12 +878,14 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
   justify-content: center;
 }
 .booth-window img {
-  width: 82%;
-  max-width: 230px;
-  height: 92%;
-  max-height: 92%;
+  width: 92%;
+  max-width: 250px;
+  height: 98%;
+  max-height: 98%;
   object-fit: contain;
   object-position: center bottom;
+  transform: scale(1.14);
+  transform-origin: center 68%;
   display: block;
   margin: 0 auto;
 }
