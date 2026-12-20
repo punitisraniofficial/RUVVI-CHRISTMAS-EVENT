@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
 <canvas id="snow-canvas" aria-hidden="true"></canvas>
@@ -514,18 +514,91 @@
         </div>
         <button type="button" class="btn primary" id="btn-refresh-admin">Refresh Logs</button>
       </div>
-      <div class="admin-stats-grid" id="admin-stats"></div>
-      <div class="surface spaced">
-        <h3>Passengers &amp; Pieces Collected</h3>
-        <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Discord ID</th><th>Pieces</th><th>Score</th><th>Last Seen</th></tr></thead><tbody id="admin-passengers"></tbody></table></div>
-      </div>
-      <div class="surface spaced">
-        <h3>Puzzle &amp; Hunt Submissions</h3>
-        <div class="table-scroll"><table class="spaced"><thead><tr><th>Discord ID</th><th>Handle</th><th>Item</th><th>Answer</th><th>Result</th><th>Timestamp</th></tr></thead><tbody id="admin-submissions"></tbody></table></div>
-      </div>
-      <div class="surface spaced">
-        <h3>Activity Logs</h3>
-        <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Event</th><th>Station</th><th>Timestamp</th></tr></thead><tbody id="admin-activity"></tbody></table></div>
+      <div class="admin-shell">
+        <div class="admin-main">
+          <div class="admin-tab-panel" data-admin-panel="general">
+            <div class="admin-stats-grid" id="admin-stats"></div>
+            <div class="surface spaced">
+              <div class="admin-card-head">
+                <h3>Passengers, Winners &amp; Pieces Collected</h3>
+                <button type="button" class="btn primary" id="btn-view-detailed-winners">View Detailed</button>
+              </div>
+              <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Discord ID</th><th>Pieces</th><th>Score</th><th>Last Seen</th></tr></thead><tbody id="admin-passengers"></tbody></table></div>
+              <div id="admin-detailed-winners" class="admin-detailed-box" hidden>
+                <div class="admin-filters-bar">
+                  <input type="search" id="winners-filter-search" placeholder="Filter by handle or Discord ID…" aria-label="Search winners">
+                  <select id="winners-filter-item" aria-label="Filter by event item">
+                    <option value="all">All Events / Items</option>
+                    <option value="day-1">Puzzle Day 1</option>
+                    <option value="day-2">Puzzle Day 2</option>
+                    <option value="room:lounge">Hunt 01 · Christmas Lounge</option>
+                  </select>
+                  <select id="winners-filter-result" aria-label="Filter by result">
+                    <option value="all">All Results</option>
+                    <option value="correct">Correct / Cleared Only</option>
+                    <option value="wrong">Wrong Only</option>
+                  </select>
+                  <select id="winners-sort-by" aria-label="Sort winners">
+                    <option value="score">Sort: Total Score</option>
+                    <option value="hunt">Sort: Hunt Score</option>
+                    <option value="pieces">Sort: Pieces Collected</option>
+                    <option value="recent">Sort: Most Recent</option>
+                  </select>
+                </div>
+                <div class="table-scroll"><table class="spaced"><thead><tr><th>Rank</th><th>Handle</th><th>Discord ID</th><th>Pieces</th><th>Hunt Score</th><th>Total Score</th><th>Puzzles</th><th>Hunts</th><th>Filtered Match</th></tr></thead><tbody id="admin-detailed-winners-body"></tbody></table></div>
+              </div>
+            </div>
+            <div class="surface spaced">
+              <h3>Puzzle &amp; Hunt Submissions</h3>
+              <div class="table-scroll"><table class="spaced"><thead><tr><th>Discord ID</th><th>Handle</th><th>Item</th><th>Answer</th><th>Result</th><th>Timestamp</th></tr></thead><tbody id="admin-submissions"></tbody></table></div>
+            </div>
+            <div class="surface spaced">
+              <h3>Activity Logs</h3>
+              <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Event</th><th>Station</th><th>Timestamp</th></tr></thead><tbody id="admin-activity"></tbody></table></div>
+            </div>
+          </div>
+
+          <div class="admin-tab-panel" data-admin-panel="roles" hidden>
+            <div class="surface">
+              <div class="admin-card-head">
+                <div><h3>Role Management</h3><p class="muted">Manage server membership &amp; Christmas Participants access overrides.</p></div>
+                <input type="search" id="roles-filter-search" class="admin-search-input" placeholder="Search handle or ID…" aria-label="Search members">
+              </div>
+              <div class="table-scroll"><table class="spaced"><thead><tr><th>Handle</th><th>Discord ID</th><th>In Guild</th><th>Participant Role</th><th>Action</th></tr></thead><tbody id="admin-roles-body"></tbody></table></div>
+            </div>
+          </div>
+
+          <div class="admin-tab-panel" data-admin-panel="content" hidden>
+            <div class="surface">
+              <h3>Content Management</h3>
+              <p class="muted">Control lock status and preview availability across Puzzles, Hunts, Art Contest &amp; Minecraft.</p>
+              <div id="admin-content-controls" class="admin-content-grid spaced"></div>
+            </div>
+          </div>
+
+          <div class="admin-tab-panel" data-admin-panel="registrations" hidden>
+            <div class="surface">
+              <div class="admin-card-head">
+                <div><h3>Minecraft / Among Us Registrations</h3><p class="muted">Review community game-night sign-ups and update approval status.</p></div>
+                <select id="mc-reg-filter-status" class="admin-search-input" aria-label="Filter registration status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="waitlist">Waitlist</option>
+                </select>
+              </div>
+              <div class="table-scroll"><table class="spaced"><thead><tr><th>Discord Handle</th><th>Discord ID</th><th>Minecraft IGN</th><th>Among Us</th><th>Mode</th><th>Status</th><th>Action</th></tr></thead><tbody id="admin-mc-reg-body"></tbody></table></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="admin-right-nav" aria-label="Master Dashboard Sections">
+          <p class="chapter">Settings</p>
+          <button type="button" class="admin-nav-btn is-active" data-admin-tab="general">General</button>
+          <button type="button" class="admin-nav-btn" data-admin-tab="roles">Role Management</button>
+          <button type="button" class="admin-nav-btn" data-admin-tab="content">Content Management</button>
+          <button type="button" class="admin-nav-btn" data-admin-tab="registrations">Minecraft / Among Us Registrations</button>
+        </aside>
       </div>
     </section>
 
@@ -802,6 +875,6 @@
   <a href="#team" data-page="team"><span aria-hidden="true">👥</span><small>Team</small></a>
 </nav>
 
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>

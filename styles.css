@@ -1014,6 +1014,107 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
+.admin-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 235px;
+  gap: 18px;
+  align-items: start;
+  margin-top: 14px;
+}
+.admin-main { min-width: 0; }
+.admin-right-nav {
+  position: sticky;
+  top: 20px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-right-nav .chapter { margin: 0 0 4px; }
+.admin-nav-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pine);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background-color 0.16s, border-color 0.16s, color 0.16s;
+}
+.admin-nav-btn:hover { background: rgba(20, 56, 44, 0.06); }
+.admin-nav-btn.is-active {
+  background: var(--pine);
+  color: var(--paper);
+  border-color: var(--pine);
+}
+.admin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-detailed-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+.admin-filters-bar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.admin-filters-bar input,
+.admin-filters-bar select,
+.admin-search-input {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.admin-content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.admin-content-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.admin-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.admin-pill.ok { background: #e1f5e8; color: #1b6338; }
+.admin-pill.warn { background: #fbe8eb; color: var(--burgundy); }
+@media (max-width: 900px) {
+  .admin-shell { grid-template-columns: 1fr; }
+  .admin-right-nav {
+    order: -1;
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .admin-right-nav .chapter { width: 100%; }
+  .admin-filters-bar { grid-template-columns: 1fr; }
+}
 .admin-stat-card {
   padding: 14px;
   border-radius: 8px;

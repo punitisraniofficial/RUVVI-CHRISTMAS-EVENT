@@ -32,12 +32,26 @@ const puzzles = [
     image: '',
     code: 'Fragment 1'
   },
-  ...Array.from({ length: 5 }, (_, idx) => {
-    const i = idx + 1;
+  {
+    id: 'day-2',
+    day: 21,
+    locked: true,
+    adminPreview: true,
+    title: 'Day 2',
+    type: 'mcq',
+    prompt: 'Who inspired Ruvvi to become a VTuber?',
+    options: ['A Famous Streamer', 'An Anime Character', 'A Friend', 'Her Older Sibling'],
+    embedUrl: 'https://www.youtube.com/embed/Qb1FrarWGiY?si=__uYDYrenlf-fB2k',
+    liveUrl: 'https://www.youtube.com/live/Qb1FrarWGiY?si=sI36ywXuGi_9CVMj',
+    image: '',
+    code: 'Fragment 2'
+  },
+  ...Array.from({ length: 4 }, (_, idx) => {
+    const i = idx + 2;
     return {
       id: 'day-' + (i + 1),
       day: i + 20,
-      locked: i === 1,
+      locked: false,
       title: 'Day ' + (i + 1),
       prompt: [
         'Count the decorations in the clue picture.',
@@ -251,7 +265,7 @@ function openChallenge(kind, item, b) {
     done
       ? 'Already completed in this browser.'
       : isMcq
-        ? 'Select the correct answer to unlock Fragment 1.'
+        ? `Select the correct answer to unlock ${item.code}.`
         : isSecret
           ? 'Solve the clue image and enter the secret word.'
           : 'No official answers are checked in this demo.',
@@ -283,7 +297,8 @@ function renderPuzzles() {
   $('puzzle-grid').replaceChildren(...puzzles.map(p => {
     const done = state.puzzles.includes(p.id);
     const wrong = !done && state.wrongPuzzles.includes(p.id);
-    const locked = Boolean(p.locked) || (p.day > day && !done);
+    const isAdminUnlocked = Boolean(p.adminPreview && discordUser?.isAdmin);
+    const locked = !isAdminUnlocked && (Boolean(p.locked) || (p.day > day && !done));
     const key = done ? 'complete' : locked ? 'locked' : wrong ? 'wrong' : 'open';
     const b = node('button', '', 'door');
     b.type = 'button'; b.disabled = locked; b.dataset.state = key; b.dataset.clueId = p.id;
@@ -377,7 +392,30 @@ $('answer-form').addEventListener('submit', async e => {
   try {
     let result;
     if (isMcq || isSecret) {
-      if (CONFIG.discordVerifyEndpoint) {
+      if (!isSecret && item.id === 'day-2' && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
+        const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/submit_challenge_answer`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: CONFIG.supabasePublishableKey,
+            'Content-Profile': 'fiesta',
+            'Accept-Profile': 'fiesta'
+          },
+          body: JSON.stringify({
+            p_user_id: discordUser?.userId || null,
+            p_session_id: discordUser?.sessionId || null,
+            p_discord_id: discordUser?.discordId || '',
+            p_handle: discordUser?.handle || 'Guest',
+            p_kind: 'puzzles',
+            p_item_id: item.id,
+            p_answer: answer,
+            p_remaining_seconds: 0,
+            p_timed_out: false
+          })
+        });
+        if (!res.ok) throw new Error('Submission failed');
+        result = await res.json();
+      } else if (CONFIG.discordVerifyEndpoint) {
         const res = await fetch(CONFIG.discordVerifyEndpoint, {
           method: 'POST',
           headers: {
@@ -1043,10 +1081,254 @@ async function loadAdminDashboard() {
     $('admin-activity').replaceChildren(...makeRows(data.activityLogs || [], [
       r => r.discord_handle, r => r.event_type, r => r.station_key || '—', r => fmt(r.created_at)
     ]));
+
+    adminCache = {
+      passengers: data.passengers || [],
+      submissions: data.submissions || [],
+      winners: [],
+      settings: {},
+      mcRegistrations: []
+    };
+
+    if (CONFIG.supabaseUrl && CONFIG.supabasePublishableKey && discordUser?.discordId) {
+      try {
+        const extRes = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/admin_get_dashboard_extras`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: CONFIG.supabasePublishableKey,
+            'Content-Profile': 'fiesta',
+            'Accept-Profile': 'fiesta'
+          },
+          body: JSON.stringify({ p_admin_discord_id: String(discordUser.discordId) })
+        });
+        if (extRes.ok) {
+          const ext = await extRes.json();
+          adminCache.winners = Array.isArray(ext?.winners) ? ext.winners : [];
+          adminCache.settings = ext?.settings || {};
+          adminCache.mcRegistrations = Array.isArray(ext?.mcRegistrations) ? ext.mcRegistrations : [];
+        }
+      } catch {}
+    }
+
+    renderDetailedWinners();
+    renderAdminRoles();
+    renderAdminContent();
+    renderAdminMcRegistrations();
   } catch {
     if (statusEl) statusEl.textContent = 'Could not load admin dashboard.';
   }
 }
+
+let adminCache = { passengers: [], submissions: [], winners: [], settings: {}, mcRegistrations: [] };
+
+async function callAdminRpc(fnName, payload) {
+  if (!CONFIG.supabaseUrl || !CONFIG.supabasePublishableKey || !discordUser?.discordId) return null;
+  const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: CONFIG.supabasePublishableKey,
+      'Content-Profile': 'fiesta',
+      'Accept-Profile': 'fiesta'
+    },
+    body: JSON.stringify({ p_admin_discord_id: String(discordUser.discordId), ...payload })
+  });
+  return res.ok ? await res.json() : null;
+}
+
+function renderDetailedWinners() {
+  const tbody = $('admin-detailed-winners-body');
+  if (!tbody) return;
+  const q = ($('winners-filter-search')?.value || '').trim().toLowerCase();
+  const itemFilter = $('winners-filter-item')?.value || 'all';
+  const resultFilter = $('winners-filter-result')?.value || 'all';
+  const sortBy = $('winners-sort-by')?.value || 'score';
+
+  const rows = (adminCache.winners.length ? adminCache.winners : adminCache.passengers).map(w => {
+    const subs = adminCache.submissions.filter(s => s.discord_id === w.discord_id);
+    const matchingSubs = subs.filter(s => {
+      if (itemFilter !== 'all' && s.puzzle_id !== itemFilter) return false;
+      if (resultFilter === 'correct' && !s.is_correct) return false;
+      if (resultFilter === 'wrong' && s.is_correct) return false;
+      return true;
+    });
+    return { ...w, matchingSubs };
+  }).filter(w => {
+    if (q) {
+      const hay = `${w.discord_handle || ''} ${w.discord_id || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (itemFilter !== 'all' || resultFilter !== 'all') {
+      return w.matchingSubs.length > 0;
+    }
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    if (sortBy === 'hunt') return (b.hunt_score || 0) - (a.hunt_score || 0);
+    if (sortBy === 'pieces') return (b.pieces_collected || 0) - (a.pieces_collected || 0);
+    if (sortBy === 'recent') return new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0);
+    return (b.total_score || 0) - (a.total_score || 0);
+  });
+
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = node('td', 'No winners or submissions match the current filters.', 'muted');
+    td.colSpan = 9;
+    tr.append(td);
+    tbody.replaceChildren(tr);
+    return;
+  }
+
+  tbody.replaceChildren(...rows.map((r, idx) => {
+    const tr = document.createElement('tr');
+    const puzzlesList = Array.isArray(r.puzzles_solved) && r.puzzles_solved.length ? r.puzzles_solved.join(', ') : '—';
+    const roomsList = Array.isArray(r.rooms_cleared) && r.rooms_cleared.length ? r.rooms_cleared.join(', ') : '—';
+    const matchText = r.matchingSubs.length
+      ? `${r.matchingSubs.filter(s => s.is_correct).length}✓ / ${r.matchingSubs.filter(s => !s.is_correct).length}✕`
+      : '—';
+    [
+      `#${idx + 1}`,
+      r.discord_handle || '—',
+      r.discord_id || '—',
+      String(r.pieces_collected ?? 0),
+      String(r.hunt_score ?? 0),
+      String(r.total_score ?? 0),
+      puzzlesList,
+      roomsList,
+      matchText
+    ].forEach(val => tr.append(node('td', val)));
+    return tr;
+  }));
+}
+
+function renderAdminRoles() {
+  const tbody = $('admin-roles-body');
+  if (!tbody) return;
+  const q = ($('roles-filter-search')?.value || '').trim().toLowerCase();
+  const list = (adminCache.winners.length ? adminCache.winners : adminCache.passengers).filter(p => {
+    if (!q) return true;
+    return `${p.discord_handle || ''} ${p.discord_id || ''}`.toLowerCase().includes(q);
+  });
+  tbody.replaceChildren(...list.map(p => {
+    const tr = document.createElement('tr');
+    const inGuild = Boolean(p.in_guild);
+    const hasRole = Boolean(p.has_participant_role);
+    const guildTd = document.createElement('td');
+    guildTd.append(node('span', inGuild ? 'In Guild' : 'Not In Guild', `admin-pill ${inGuild ? 'ok' : 'warn'}`));
+    const roleTd = document.createElement('td');
+    roleTd.append(node('span', hasRole ? 'Participant' : 'Missing Role', `admin-pill ${hasRole ? 'ok' : 'warn'}`));
+    const actTd = document.createElement('td');
+    const btn = node('button', (inGuild && hasRole) ? 'Revoke Access' : 'Grant Access', 'btn');
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      await callAdminRpc('admin_update_role', {
+        p_target_discord_id: p.discord_id,
+        p_in_guild: !(inGuild && hasRole),
+        p_has_role: !(inGuild && hasRole)
+      });
+      await loadAdminDashboard();
+    });
+    actTd.append(btn);
+    tr.append(node('td', p.discord_handle || '—'), node('td', p.discord_id || '—'), guildTd, roleTd, actTd);
+    return tr;
+  }));
+}
+
+function renderAdminContent() {
+  const box = $('admin-content-controls');
+  if (!box) return;
+  const locks = adminCache.settings?.locks || { 'day-2': true, 'hunt-2': true, 'hunt-3': true, 'hunt-4': true, art: true, minecraft: true };
+  const items = [
+    ['day-2', 'Puzzle Day 2 (Admin Preview)'],
+    ['hunt-2', 'Hunt 02 · Ornament Workshop'],
+    ['hunt-3', 'Hunt 03 · Lookout Spire'],
+    ['hunt-4', 'Hunt 04 · Winter Vault'],
+    ['art', 'Christmas Art Contest'],
+    ['minecraft', 'Minecraft Community']
+  ];
+  box.replaceChildren(...items.map(([key, label]) => {
+    const isLocked = Boolean(locks[key]);
+    const card = node('div', '', 'admin-content-card');
+    const info = document.createElement('div');
+    info.append(node('strong', label), node('small', isLocked ? 'Locked for members' : 'Unlocked for members', 'muted'));
+    const btn = node('button', isLocked ? 'Unlock' : 'Lock', isLocked ? 'btn primary' : 'btn');
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const next = { ...locks, [key]: !isLocked };
+      await callAdminRpc('admin_update_setting', { p_key: 'locks', p_value: next });
+      await loadAdminDashboard();
+    });
+    card.append(info, btn);
+    return card;
+  }));
+}
+
+function renderAdminMcRegistrations() {
+  const tbody = $('admin-mc-reg-body');
+  if (!tbody) return;
+  const statusFilter = $('mc-reg-filter-status')?.value || 'all';
+  const rows = (adminCache.mcRegistrations || []).filter(r => statusFilter === 'all' || r.status === statusFilter);
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = node('td', 'No Minecraft / Among Us registrations yet.', 'muted');
+    td.colSpan = 7;
+    tr.append(td);
+    tbody.replaceChildren(tr);
+    return;
+  }
+  tbody.replaceChildren(...rows.map(r => {
+    const tr = document.createElement('tr');
+    const actTd = document.createElement('td');
+    const nextStatus = r.status === 'approved' ? 'waitlist' : 'approved';
+    const btn = node('button', r.status === 'approved' ? 'Move to Waitlist' : 'Approve', 'btn');
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      await callAdminRpc('admin_update_mc_registration', { p_id: r.id, p_status: nextStatus });
+      await loadAdminDashboard();
+    });
+    actTd.append(btn);
+    tr.append(
+      node('td', r.discord_handle || '—'),
+      node('td', r.discord_id || '—'),
+      node('td', r.minecraft_ign || '—'),
+      node('td', r.among_us_name || '—'),
+      node('td', r.game_mode || 'Both'),
+      node('td', r.status || 'pending'),
+      actTd
+    );
+    return tr;
+  }));
+}
+
+document.querySelectorAll('.admin-nav-btn[data-admin-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.adminTab;
+    document.querySelectorAll('.admin-nav-btn[data-admin-tab]').forEach(b => b.classList.toggle('is-active', b === btn));
+    document.querySelectorAll('.admin-tab-panel[data-admin-panel]').forEach(p => {
+      p.hidden = p.dataset.adminPanel !== tab;
+    });
+  });
+});
+
+$('btn-view-detailed-winners')?.addEventListener('click', () => {
+  const box = $('admin-detailed-winners');
+  if (!box) return;
+  box.hidden = !box.hidden;
+  $('btn-view-detailed-winners').textContent = box.hidden ? 'View Detailed' : 'Hide Detailed';
+  if (!box.hidden) renderDetailedWinners();
+});
+
+['winners-filter-search', 'winners-filter-item', 'winners-filter-result', 'winners-sort-by'].forEach(id => {
+  $(id)?.addEventListener('input', renderDetailedWinners);
+  $(id)?.addEventListener('change', renderDetailedWinners);
+});
+$('roles-filter-search')?.addEventListener('input', renderAdminRoles);
+$('mc-reg-filter-status')?.addEventListener('change', renderAdminMcRegistrations);
 
 $('btn-refresh-admin')?.addEventListener('click', loadAdminDashboard);
 
