@@ -877,17 +877,11 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
   align-items: flex-end;
   justify-content: center;
 }
-.booth-window img {
-  width: 90%;
-  max-width: 245px;
-  height: 90%;
-  max-height: 90%;
-  object-fit: contain;
-  object-position: center bottom;
-  transform: scale(1.1);
-  transform-origin: center top;
+#ticket-ruvvi-model {
   display: block;
   margin: 0 auto;
+  transform: scale(1.5);
+  transform-origin: center -25%;
 }
 
 /* ==================== 3x2 COLUMN-MAJOR PUZZLE IMAGE GRID (PC OPTIMISED) ==================== */
