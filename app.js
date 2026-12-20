@@ -27,8 +27,8 @@ const puzzles = [
     type: 'mcq',
     prompt: "What is Nanase Ruvvi's favorite game series?",
     options: ['Final Fantasy', 'The Legend of Zelda', 'Silent Hill', 'Resident Evil'],
-    embedUrl: 'https://www.youtube.com/embed/Qb1FrarWGiY?si=__uYDYrenlf-fB2k',
-    liveUrl: 'https://www.youtube.com/live/Qb1FrarWGiY?si=sI36ywXuGi_9CVMj',
+    embedUrl: 'https://www.youtube.com/embed/8Csjv6uOqXk?si=mT2owf-8VFUDX2he',
+    liveUrl: 'https://www.youtube.com/live/8Csjv6uOqXk?si=0EvggINwBik1dkLV',
     image: '',
     code: 'Fragment 1'
   },
@@ -41,8 +41,8 @@ const puzzles = [
     type: 'mcq',
     prompt: 'Who inspired Ruvvi to become a VTuber?',
     options: ['A Famous Streamer', 'An Anime Character', 'A Friend', 'Her Older Sibling'],
-    embedUrl: 'https://www.youtube.com/embed/Qb1FrarWGiY?si=__uYDYrenlf-fB2k',
-    liveUrl: 'https://www.youtube.com/live/Qb1FrarWGiY?si=sI36ywXuGi_9CVMj',
+    embedUrl: 'https://www.youtube.com/embed/8Csjv6uOqXk?si=mT2owf-8VFUDX2he',
+    liveUrl: 'https://www.youtube.com/live/8Csjv6uOqXk?si=0EvggINwBik1dkLV',
     image: '',
     code: 'Fragment 2'
   },
