@@ -275,7 +275,8 @@ function feedback(text, tone) {
 }
 
 function renderPuzzles() {
-  const day = Number($('demo-day').value);
+  const now = new Date();
+  const day = now.getMonth() === 11 ? now.getDate() : 25;
   $('puzzle-count').textContent = puzzles.filter(p => state.puzzles.includes(p.id)).length + ' of 6 fragments collected';
   $('puzzle-grid').replaceChildren(...puzzles.map(p => {
     const done = state.puzzles.includes(p.id);
@@ -350,7 +351,7 @@ function renderRooms() {
   }
 }
 
-$('demo-day').addEventListener('change', renderPuzzles);
+/* Live date automatically unlocks each day's puzzle (20–25 Dec) */
 
 $('answer-form').addEventListener('submit', async e => {
   e.preventDefault();
