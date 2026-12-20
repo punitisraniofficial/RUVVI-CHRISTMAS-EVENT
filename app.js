@@ -1007,12 +1007,22 @@ $('discord-auth-form')?.addEventListener('submit', e => {
 });
 
 const LOCKED_HALLS = {
+  art: {
+    eyebrow: '03 / ORNAMENT JUNCTION · LOCKED',
+    title: 'Christmas Art Contest',
+    message: 'Oops! The competition will begin soon. Please check Discord for announcements!',
+    adminPreview: true
+  },
   minecraft: {
     eyebrow: '04 / BLOCKWOOD TERMINAL · LOCKED',
     title: 'Minecraft Community Registration',
     message: 'Oops! Registration will begin at 21 December. Please check Discord for announcements!'
   }
 };
+
+function isHallLocked(key) {
+  return Boolean(key && Object.hasOwn(LOCKED_HALLS, key) && !(LOCKED_HALLS[key].adminPreview && discordUser?.isAdmin));
+}
 
 function showLockedHallDialog(key) {
   const info = LOCKED_HALLS[key];
@@ -1365,7 +1375,7 @@ navigate = function(focus = false) {
       return;
     }
   }
-  if (page && Object.hasOwn(LOCKED_HALLS, page)) {
+  if (isHallLocked(page)) {
     history.replaceState(null, '', '#tickets');
     _origNavigate(focus);
     showLockedHallDialog(page);
@@ -1392,7 +1402,7 @@ links.forEach(a => a.addEventListener('click', event => {
   event.preventDefault();
   if (rideTarget) return;
 
-  if (Object.hasOwn(LOCKED_HALLS, target)) {
+  if (isHallLocked(target)) {
     showLockedHallDialog(target);
     return;
   }
