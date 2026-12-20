@@ -811,9 +811,12 @@ async function syncLiveLeaderboard() {
     });
     if (!res.ok) { renderEmpty(); return; }
     const data = await res.json();
-    if (Array.isArray(data?.scores) && data.scores.length > 0) {
+    const visibleScores = Array.isArray(data?.scores)
+      ? data.scores.filter(e => String(e?.name || '').replace(/^@/, '').trim().toLowerCase() !== 'ken kaneki')
+      : [];
+    if (visibleScores.length > 0) {
       let rank = 0, last = -1;
-      tbody.replaceChildren(...data.scores.map((e, i) => {
+      tbody.replaceChildren(...visibleScores.map((e, i) => {
         if (e.score !== last) rank = i + 1;
         last = e.score;
         const row = node('tr', '', '');
