@@ -15,6 +15,7 @@ const CONFIG = {
   discordRoleName: 'Christmas Participants',
   discordInviteUrl: 'https://discord.com/channels/1389929201578278922/1537095135328731146',
   discordVerifyEndpoint: 'https://grkldzxhvdwiumdwdlus.supabase.co/functions/v1/wbe-discord-auth',
+  supabaseUrl: 'https://grkldzxhvdwiumdwdlus.supabase.co',
   supabasePublishableKey: 'sb_publishable_wrjdlii7lmNwAaIq9NUYXg_0XigjCji'
 };
 
@@ -36,6 +37,7 @@ const puzzles = [
     return {
       id: 'day-' + (i + 1),
       day: i + 20,
+      locked: i === 1,
       title: 'Day ' + (i + 1),
       prompt: [
         'Count the decorations in the clue picture.',
@@ -281,7 +283,7 @@ function renderPuzzles() {
   $('puzzle-grid').replaceChildren(...puzzles.map(p => {
     const done = state.puzzles.includes(p.id);
     const wrong = !done && state.wrongPuzzles.includes(p.id);
-    const locked = p.day > day && !done;
+    const locked = Boolean(p.locked) || (p.day > day && !done);
     const key = done ? 'complete' : locked ? 'locked' : wrong ? 'wrong' : 'open';
     const b = node('button', '', 'door');
     b.type = 'button'; b.disabled = locked; b.dataset.state = key; b.dataset.clueId = p.id;
@@ -343,7 +345,7 @@ function renderRooms() {
     const unlocked = state.rooms.includes('lounge');
     banner.hidden = !unlocked;
     if (unlocked && !wordEl.textContent) {
-      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || 'Unlocked';
+      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || 'RUVVI';
     }
   }
   for (const [i, path] of [...board.querySelectorAll('.trail')].entries()) {
@@ -429,6 +431,7 @@ $('answer-form').addEventListener('submit', async e => {
       state.wrongRooms = state.wrongRooms.filter(id => id !== item.id);
     }
     freshId = item.id; writeProgress(); renderPuzzles(); renderRooms(); syncLiveLeaderboard();
+    broadcastRealtimeSync('progress_updated');
     if (!isMcq && !isSecret) {
       logActivityToSupabase(kind === 'puzzles' ? 'puzzle_solved' : 'room_cleared', kind === 'puzzles' ? 'puzzles' : 'hunt', { id: item.id });
     }
@@ -728,6 +731,15 @@ $('btn-gng-back')?.addEventListener('click', e => {
 $('btn-signout')?.addEventListener('click', () => {
   logActivityToSupabase('signout', null, {});
   saveDiscordUser(null);
+  state.puzzles = [];
+  state.wrongPuzzles = [];
+  state.rooms = [];
+  state.wrongRooms = [];
+  writeProgress();
+  try { sessionStorage.removeItem('wbe-unlocked-word'); } catch {}
+  renderPuzzles();
+  renderRooms();
+  broadcastRealtimeSync('signout');
   if (current && Object.hasOwn(destinations, current)) {
     location.hash = 'tickets';
   }
@@ -862,7 +874,7 @@ async function verifyDiscordToken(accessToken) {
   history.replaceState(null, '', window.location.pathname + window.location.search);
   try {
     const res = await verifyDiscordToken(token);
-    if (!res.inGuild || !res.hasRole) {
+    if (!res.isAdmin && (!res.inGuild || !res.hasRole)) {
       saveDiscordUser(null);
       showNotInGngScreen('Your Discord account is missing our server membership or the Christmas Participants role.');
       return;
@@ -877,10 +889,10 @@ async function verifyDiscordToken(accessToken) {
       verified: true
     }, token);
     if (res.progress) {
-      if (Array.isArray(res.progress.puzzles)) state.puzzles = [...new Set([...state.puzzles, ...res.progress.puzzles])];
-      if (Array.isArray(res.progress.rooms)) state.rooms = [...new Set([...state.rooms, ...res.progress.rooms])];
-      writeProgress(); renderPuzzles(); renderRooms();
+      applyServerProgress(res.progress);
     }
+    await syncUserProgress();
+    syncLiveLeaderboard();
     const target = pendingHallTarget;
     pendingHallTarget = null;
     try { sessionStorage.removeItem('wbe-pending-hall'); } catch {}
@@ -1075,10 +1087,162 @@ links.forEach(a => a.addEventListener('click', event => {
   startRideScreen(target, isReturning);
 }));
 
+const realtimeChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('wbe-realtime-sync') : null;
+
+function broadcastRealtimeSync(type) {
+  try { realtimeChannel?.postMessage({ type, discordId: discordUser?.discordId || null }); } catch {}
+}
+
+function applyServerProgress(prog) {
+  if (!prog) return;
+  if (Array.isArray(prog.puzzles)) state.puzzles = [...new Set(prog.puzzles)];
+  if (Array.isArray(prog.rooms)) state.rooms = [...new Set(prog.rooms)];
+  if (Array.isArray(prog.wrongPuzzles)) {
+    state.wrongPuzzles = [...new Set(prog.wrongPuzzles)].filter(id => !state.puzzles.includes(id));
+  }
+  if (Array.isArray(prog.wrongRooms)) {
+    state.wrongRooms = [...new Set(prog.wrongRooms)].filter(id => !state.rooms.includes(id));
+  }
+  const word = prog.unlockedWord || (state.rooms.includes('lounge') ? 'RUVVI' : null);
+  if (word) {
+    try { sessionStorage.setItem('wbe-unlocked-word', word); } catch {}
+    const wordEl = $('hunt-secret-word');
+    if (wordEl) wordEl.textContent = word;
+  }
+  writeProgress();
+  renderPuzzles();
+  renderRooms();
+}
+
+let progressSyncInFlight = null;
+async function syncUserProgress() {
+  if (!discordUser?.verified || !discordUser?.discordId || !CONFIG.supabaseUrl || !CONFIG.supabasePublishableKey) return;
+  if (progressSyncInFlight) return progressSyncInFlight;
+  progressSyncInFlight = (async () => {
+    try {
+      const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/get_player_progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: CONFIG.supabasePublishableKey,
+          'Content-Profile': 'fiesta',
+          'Accept-Profile': 'fiesta'
+        },
+        body: JSON.stringify({ p_discord_id: String(discordUser.discordId) })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.found) {
+        if (data.userId && discordUser.userId !== data.userId) {
+          saveDiscordUser({ ...discordUser, userId: data.userId });
+        }
+        applyServerProgress(data);
+      }
+    } catch {}
+    finally {
+      progressSyncInFlight = null;
+    }
+  })();
+  return progressSyncInFlight;
+}
+
+function initRealtimeSync() {
+  realtimeChannel?.addEventListener('message', e => {
+    if (e.data?.type === 'progress_updated') {
+      syncLiveLeaderboard();
+      if (discordUser?.verified) syncUserProgress();
+    } else if (e.data?.type === 'signout') {
+      saveDiscordUser(null);
+      state.puzzles = [];
+      state.wrongPuzzles = [];
+      state.rooms = [];
+      state.wrongRooms = [];
+      writeProgress();
+      renderPuzzles();
+      renderRooms();
+    }
+  });
+
+  window.addEventListener('focus', () => {
+    syncLiveLeaderboard();
+    if (discordUser?.verified) syncUserProgress();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      syncLiveLeaderboard();
+      if (discordUser?.verified) syncUserProgress();
+    }
+  });
+
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    syncLiveLeaderboard();
+    if (discordUser?.verified) syncUserProgress();
+    if (current === 'admin') loadAdminDashboard();
+  }, 15000);
+
+  if (!CONFIG.supabaseUrl || !CONFIG.supabasePublishableKey) return;
+  const wsBase = CONFIG.supabaseUrl.replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://');
+  let ws = null;
+  let hb = null;
+  let ref = 1;
+
+  const connect = () => {
+    try {
+      ws = new WebSocket(`${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(CONFIG.supabasePublishableKey)}&vsn=1.0.0`);
+      ws.addEventListener('open', () => {
+        const joinRef = String(ref++);
+        ws.send(JSON.stringify({
+          topic: 'realtime:fiesta-live',
+          event: 'phx_join',
+          payload: {
+            config: {
+              broadcast: { self: false },
+              presence: { key: '' },
+              postgres_changes: [{ event: '*', schema: 'fiesta', table: 'user_progress' }]
+            }
+          },
+          ref: joinRef,
+          join_ref: joinRef
+        }));
+        clearInterval(hb);
+        hb = setInterval(() => {
+          if (ws?.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(ref++) }));
+          }
+        }, 25000);
+      });
+
+      ws.addEventListener('message', evt => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.event === 'postgres_changes') {
+            syncLiveLeaderboard();
+            const changedUid = msg.payload?.data?.record?.user_id || msg.payload?.data?.old_record?.user_id;
+            if (discordUser?.verified && (!changedUid || !discordUser?.userId || changedUid === discordUser.userId)) {
+              syncUserProgress();
+            }
+            if (current === 'admin') loadAdminDashboard();
+          }
+        } catch {}
+      });
+
+      ws.addEventListener('close', () => {
+        clearInterval(hb);
+        setTimeout(connect, 3000);
+      });
+    } catch {}
+  };
+  connect();
+}
+
 renderAuthStatus();
 renderPuzzles();
 renderRooms();
 syncLiveLeaderboard();
+syncUserProgress();
+initRealtimeSync();
 setupForms();
 
 /* ==================== STARTING FROSTY RUVVI LOGO SCREEN ==================== */
