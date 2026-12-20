@@ -1110,25 +1110,46 @@ async function loadAdminDashboard() {
   }
   if (statusEl) statusEl.textContent = 'Loading live logs from Supabase…';
   try {
-    const res = await fetch(CONFIG.discordVerifyEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
-      },
-      body: JSON.stringify({ action: 'admin_dashboard', accessToken: token })
-    });
+    const [res, extRes] = await Promise.all([
+      fetch(CONFIG.discordVerifyEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+        },
+        body: JSON.stringify({ action: 'admin_dashboard', accessToken: token })
+      }),
+      (CONFIG.supabaseUrl && CONFIG.supabasePublishableKey && discordUser?.discordId)
+        ? fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/admin_get_dashboard_extras`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: CONFIG.supabasePublishableKey,
+              'Content-Profile': 'fiesta',
+              'Accept-Profile': 'fiesta'
+            },
+            body: JSON.stringify({ p_admin_discord_id: String(discordUser.discordId) })
+          })
+        : Promise.resolve(null)
+    ]);
     if (!res.ok) {
       if (statusEl) statusEl.textContent = 'Access denied (restricted to ruvvich & kenkaneki).';
       return;
     }
     const data = await res.json();
+    const ext = (extRes && extRes.ok) ? await extRes.json().catch(() => null) : null;
     if (statusEl) statusEl.textContent = `Signed in as Admin ${data.admin} · Live fiesta schema logs`;
 
+    const allSubmissions = Array.isArray(ext?.allSubmissions) ? ext.allSubmissions : (data.submissions || []);
+    const allActivityLogs = Array.isArray(ext?.allActivityLogs) ? ext.allActivityLogs : (data.activityLogs || []);
+    const totalPassengers = ext?.totalPassengersCount ?? (data.passengers || []).length;
+    const totalSubmissions = ext?.totalSubmissionsCount ?? allSubmissions.length;
+    const totalActivity = ext?.totalActivityCount ?? allActivityLogs.length;
+
     const stats = [
-      ['Total Passengers', (data.passengers || []).length],
-      ['Submissions', (data.submissions || []).length],
-      ['Activity Events', (data.activityLogs || []).length]
+      ['Total Passengers', totalPassengers],
+      ['Submissions', totalSubmissions],
+      ['Activity Events', totalActivity]
     ];
     $('admin-stats').replaceChildren(...stats.map(([label, val]) => {
       const card = node('div', '', 'admin-stat-card');
@@ -1146,41 +1167,20 @@ async function loadAdminDashboard() {
     $('admin-passengers').replaceChildren(...makeRows(data.passengers || [], [
       r => r.discord_handle, r => r.discord_id, r => r.pieces_collected ?? 0, r => r.total_score ?? 0, r => fmt(r.last_seen_at)
     ]));
-    $('admin-submissions').replaceChildren(...makeRows(data.submissions || [], [
+    $('admin-submissions').replaceChildren(...makeRows(allSubmissions, [
       r => r.discord_id, r => r.discord_handle, r => r.puzzle_id, r => r.selected_answer, r => r.is_correct ? '✓ Correct' : '✕ Wrong', r => fmt(r.created_at)
     ]));
-    $('admin-activity').replaceChildren(...makeRows(data.activityLogs || [], [
+    $('admin-activity').replaceChildren(...makeRows(allActivityLogs, [
       r => r.discord_handle, r => r.event_type, r => r.station_key || '—', r => fmt(r.created_at)
     ]));
 
     adminCache = {
       passengers: data.passengers || [],
-      submissions: data.submissions || [],
-      winners: [],
-      settings: {},
-      mcRegistrations: []
+      submissions: allSubmissions,
+      winners: Array.isArray(ext?.winners) ? ext.winners : [],
+      settings: ext?.settings || {},
+      mcRegistrations: Array.isArray(ext?.mcRegistrations) ? ext.mcRegistrations : []
     };
-
-    if (CONFIG.supabaseUrl && CONFIG.supabasePublishableKey && discordUser?.discordId) {
-      try {
-        const extRes = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/admin_get_dashboard_extras`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: CONFIG.supabasePublishableKey,
-            'Content-Profile': 'fiesta',
-            'Accept-Profile': 'fiesta'
-          },
-          body: JSON.stringify({ p_admin_discord_id: String(discordUser.discordId) })
-        });
-        if (extRes.ok) {
-          const ext = await extRes.json();
-          adminCache.winners = Array.isArray(ext?.winners) ? ext.winners : [];
-          adminCache.settings = ext?.settings || {};
-          adminCache.mcRegistrations = Array.isArray(ext?.mcRegistrations) ? ext.mcRegistrations : [];
-        }
-      } catch {}
-    }
 
     renderDetailedWinners();
     renderAdminRoles();
