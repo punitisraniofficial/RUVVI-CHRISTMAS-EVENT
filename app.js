@@ -1001,7 +1001,6 @@ async function loadAdminDashboard() {
 
     const stats = [
       ['Total Passengers', (data.passengers || []).length],
-      ['Login Events', (data.loginLogs || []).length],
       ['Submissions', (data.submissions || []).length],
       ['Activity Events', (data.activityLogs || []).length]
     ];
@@ -1023,9 +1022,6 @@ async function loadAdminDashboard() {
     ]));
     $('admin-submissions').replaceChildren(...makeRows(data.submissions || [], [
       r => r.discord_id, r => r.discord_handle, r => r.puzzle_id, r => r.selected_answer, r => r.is_correct ? '✓ Correct' : '✕ Wrong', r => fmt(r.created_at)
-    ]));
-    $('admin-logins').replaceChildren(...makeRows(data.loginLogs || [], [
-      r => r.discord_handle || '—', r => r.discord_id || '—', r => r.status, r => fmt(r.created_at)
     ]));
     $('admin-activity').replaceChildren(...makeRows(data.activityLogs || [], [
       r => r.discord_handle, r => r.event_type, r => r.station_key || '—', r => fmt(r.created_at)
