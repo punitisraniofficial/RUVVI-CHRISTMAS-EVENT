@@ -452,3 +452,14 @@ body:has(#event-content:not([hidden])){background:#eef1f4}
  #event-content .section-head>label{grid-column:1/-1}
  #event-content .service-id{font-size:.69rem;letter-spacing:0}
 }
+
+/* Subtle stop colors; the original layout and artwork stay unchanged. */
+body:has(#event-content [data-view=puzzles]:not([hidden])){--event-surround:#f2e8e6;--event-paper:#f9eeea}
+body:has(#event-content [data-view=hunt]:not([hidden])){--event-surround:#e6ede6;--event-paper:#eff4ec}
+body:has(#event-content [data-view=art]:not([hidden])){--event-surround:#eee5ee;--event-paper:#f8eef5}
+body:has(#event-content [data-view=minecraft]:not([hidden])){--event-surround:#e9edda;--event-paper:#f2f4e7}
+body:has(#event-content [data-view=credits]:not([hidden])){--event-surround:#f1e8d6;--event-paper:#fcf2dd}
+body:has(#event-content [data-view=schedule]:not([hidden])){--event-surround:#e5edf4;--event-paper:#eef4f9}
+body:has(#event-content [data-view=team]:not([hidden])){--event-surround:#ebe8f3;--event-paper:#f4f0f9}
+body:has(#event-content:not([hidden])){background:var(--event-surround,#eef1f4)}
+#event-content .panel{background:var(--event-paper,#fdf8ed)}
