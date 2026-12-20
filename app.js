@@ -530,8 +530,8 @@ function setupForms() {
   const mount = $('minecraft-form');
   if (mount) {
     mount.innerHTML = `
-      <h3>Minecraft Community Registration</h3>
-      <p class="muted spaced">Submit your Minecraft IGN to join Blockwood Terminal. Submissions sync live to the Master Dashboard.</p>
+      <h3>Minecraft PvP Registration</h3>
+      <p class="muted spaced">Submit your Minecraft IGN to join the Minecraft PvP event at Blockwood Terminal. Submissions sync live to the Master Dashboard.</p>
       <form id="mc-reg-form" class="spaced" style="display:grid;gap:12px;max-width:480px;">
         <label style="display:grid;gap:4px;">
           <span style="font-weight:600;font-size:0.88rem;">Minecraft Username (IGN)</span>
@@ -549,7 +549,7 @@ function setupForms() {
           <input id="mc-notes-input" type="text" maxlength="120" placeholder="Team preference or timezone…" style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);font:inherit;">
         </label>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <button type="submit" id="mc-reg-submit" class="btn primary">Register for Minecraft Community</button>
+          <button type="submit" id="mc-reg-submit" class="btn primary">Register for Minecraft PvP</button>
           <span id="mc-reg-status" class="muted" role="status" aria-live="polite"></span>
         </div>
       </form>
@@ -608,7 +608,7 @@ const destinations = {
   puzzles:   { num: '01', station: 'Advent Hall',           event: 'Ruvvi’s Puzzles',         x: 20 },
   hunt:      { num: '02', station: 'Lookout Spire Station', event: 'Christmas Treasure Hunt', x: 62.5 },
   art:       { num: '03', station: 'Ornament Junction',     event: 'Christmas Art Contest',   x: 40.5 },
-  minecraft: { num: '04', station: 'Blockwood Terminal',    event: 'Minecraft Community',     x: 79.5 }
+  minecraft: { num: '04', station: 'Blockwood Terminal',    event: 'Minecraft PvP',           x: 79.5 }
 };
 
 const counter = $('ticket-counter');
@@ -1071,7 +1071,7 @@ const LOCKED_HALLS = {
   },
   minecraft: {
     eyebrow: '04 / BLOCKWOOD TERMINAL · LOCKED',
-    title: 'Minecraft Community',
+    title: 'Minecraft PvP',
     message: 'Oops! Registration will begin soon. Please check Discord for announcements!',
     adminPreview: true
   }
@@ -1318,7 +1318,7 @@ function renderAdminContent() {
     ['hunt-3', 'Hunt 03 · Lookout Spire'],
     ['hunt-4', 'Hunt 04 · Winter Vault'],
     ['art', 'Christmas Art Contest'],
-    ['minecraft', 'Minecraft Community']
+    ['minecraft', 'Minecraft PvP']
   ];
   box.replaceChildren(...items.map(([key, label]) => {
     const isLocked = Boolean(locks[key]);
