@@ -4,184 +4,1126 @@
    to the Discord ticket panel's message link. Verify the form signed out before publishing.
  - Integrate Supabase Auth. Replace the demo adapter below with authenticated calls to list
    released challenges, load the player's progress and submit an answer; all unlocking,
-   solution comparison and scoring must run on the server. Use row-level security for
-   progress. Never embed a service-role key, private clues, or actual answer keys.
- - Return only display names and scores from a leaderboard endpoint. Remove the demo date,
-   simulated feedback selector and UI demo label for the public release.
+   solution comparison and scoring must run on the server.
 */
-const CONFIG = {minecraftFormUrl:'', artTicketUrl:''};
-const puzzles=Array.from({length:6},(_,i)=>({id:'day-'+(i+1),day:i+20,title:'Day '+(i+1),
- prompt:['Count the decorations in the clue picture.','Look for a letter tucked in the illustration.','Find a repeating symbol.','Identify the odd one out.','Put the fragments in order.','Bring your fragments together and solve the final riddle.'][i],
- image:'',code:'Fragment '+(i+1)}));
-const rooms=[
- {id:'lounge',title:'Christmas Lounge',prompt:'Find the clue hidden near the fireplace.',image:''},
- {id:'workshop',title:'Ornament Workshop',prompt:'Check the ornaments for something that does not match.',image:''},
- {id:'vault',title:'Winter Vault',prompt:'Use the room clues to open the final lock.',image:''}];
-const demoScores=[{name:'Demo player A',score:3},{name:'Demo player B',score:2},{name:'Demo player C',score:1}];
-const $=id=>document.getElementById(id);
-const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
-const stateKey='winter-burrow-ui-demo-v1';
-function readProgress(){try{
- const v=JSON.parse(localStorage.getItem(stateKey));
- return {puzzles:Array.isArray(v?.puzzles)?v.puzzles:[],rooms:Array.isArray(v?.rooms)?v.rooms:[]};
-}catch{return {puzzles:[],rooms:[]}}}
-const state=readProgress();
-function writeProgress(){try{localStorage.setItem(stateKey,JSON.stringify(state))}catch{}}
-const adapter={
- async submitAnswer({answer,outcome}) {
-  // Simulated result; accepts no official answer and sends no request.
-  await new Promise(resolve=>setTimeout(resolve,240));
-  if(outcome==='offline') throw new Error('Simulated connection error');
-  return answer.trim()&&outcome==='accept' ? {accepted:true} : {accepted:false};
- }
+const CONFIG = {
+  minecraftFormUrl: '',
+  artTicketUrl: '',
+  discordClientId: '1584213479739367538',
+  discordGuildId: '1389929201578278922',
+  discordRoleId: '1583925773109039198',
+  discordRoleName: 'Christmas Participants',
+  discordInviteUrl: 'https://discord.com/channels/1389929201578278922/1537095135328731146',
+  discordVerifyEndpoint: 'https://grkldzxhvdwiumdwdlus.supabase.co/functions/v1/wbe-discord-auth',
+  supabasePublishableKey: 'sb_publishable_wrjdlii7lmNwAaIq9NUYXg_0XigjCji'
 };
-let selected=null,focusedTile=null,episode=0,freshId='';
-const doorSvg = key => '<svg class="door-graphic" viewBox="0 0 80 94" aria-hidden="true"><path d="M9 89V36a31 31 0 0 1 62 0v53Z" fill="#6f3c46" stroke="#4d2931" stroke-width="2"/><g class="door-leaf" fill="#ae737d" stroke="#fff0d5" stroke-width="1.4"><path d="M13 87V36a27 27 0 0 1 54 0v51Z"/><path d="M23 75V38a17 17 0 0 1 34 0v37ZM16 86h48" fill="none"/><circle cx="58" cy="55" r="2" fill="#f5da9b"/></g><path d="M6 89h68v3H6Z" fill="#a77b5a"/>'+(
- key==='locked'?'<path d="M34 52v-5a6 6 0 0 1 12 0v5" stroke="#fff2dd" fill="none" stroke-width="2"/><rect x="32" y="51" width="16" height="12" rx="2" fill="#fff2dd"/>':
- key==='complete'?'<circle cx="40" cy="52" r="12" fill="#651631" stroke="#f0b6c1"/><path d="m34 52 4 4 8-9" stroke="#fff2dd" stroke-width="2" fill="none"/>':
- '<path d="m40 40 2 8 8 2-8 2-2 8-2-8-8-2 8-2Z" fill="#ffe5a1"/>')+'</svg>';
-function openChallenge(kind,item,b){
- selected={kind,item};episode++;focusedTile=b;
- $('challenge-label').textContent=kind==='puzzles'?'Advent clue sheet · preview':'Room clue sheet · preview';
- $('challenge-title').textContent=item.title;$('challenge-prompt').textContent=item.prompt;
- $('clue-image').replaceChildren(item.image ? Object.assign(node('img'),{src:item.image,alt:item.imageAlt||'Clue illustration'}) : node('span','Clue artwork will appear here'));
- $('answer-form').hidden=state[kind].includes(item.id);
- $('answer').value='';$('check-answer').disabled=false;$('check-answer').textContent='Try demo answer';
- feedback(state[kind].includes(item.id)?'Already completed in this browser.':'No official answers are checked in this demo.',state[kind].includes(item.id)?'ok':'');
- $('challenge').showModal();
-}
-function feedback(text,tone){$('answer-feedback').textContent=text;$('answer-feedback').dataset.tone=tone}
-function renderPuzzles(){
- const day=Number($('demo-day').value);
- $('puzzle-count').textContent=puzzles.filter(p=>state.puzzles.includes(p.id)).length+' of 6 fragments collected';
- $('puzzle-grid').replaceChildren(...puzzles.map(p=>{
-  const done=state.puzzles.includes(p.id),locked=p.day>day&&!done,key=done?'complete':locked?'locked':'open';
-  const b=node('button','','door');b.type='button';b.disabled=locked;b.dataset.state=key;b.dataset.clueId=p.id;
-  b.innerHTML=doorSvg(key);b.append(node('strong',p.title),node('small',p.day+' Dec'),node('span',done?'Solved':locked?'Locked':'Available','badge'));
-  b.addEventListener('click',()=>{b.classList.add('opening');openChallenge('puzzles',p,b)});return b;
- }));
- $('fragment-strip').replaceChildren(...puzzles.map((p,i)=>{
-  const done=state.puzzles.includes(p.id);
-  const f=node('span',done?'✓':String(i+1),'fragment'+(done?' sealed':'')+(freshId===p.id?' fresh':''));
-  f.setAttribute('aria-label',p.code+(done?' collected':' missing'));return f;
- }));
-}
-function renderRooms(){
- const board=$('rooms');
- board.querySelectorAll('.room').forEach(e=>e.remove());
- for(const [i,p] of rooms.entries()){
-  const done=state.rooms.includes(p.id),locked=i>0&&!state.rooms.includes(rooms[i-1].id);
-  const b=node('button','','room');b.type='button';b.disabled=locked;b.dataset.state=done?'complete':locked?'locked':'open';b.dataset.clueId=p.id;
-  b.append(node('small','Room 0'+(i+1)),node('strong',p.title),node('span',done?'Cleared':locked?'Locked':'Current room','badge'));
-  b.addEventListener('click',()=>openChallenge('rooms',p,b));board.append(b);
- }
- for(const [i,path] of [...board.querySelectorAll('.trail')].entries())path.classList.toggle('cleared',state.rooms.includes(rooms[i].id));
- const userScore=rooms.filter(r=>state.rooms.includes(r.id)).length;
- const entries=[...demoScores,{name:'You (demo)',score:userScore}].sort((a,b)=>b.score-a.score);
- let rank=0,last=-1;
- $('leaderboard').replaceChildren(...entries.map((e,i)=>{
-  if(e.score!==last)rank=i+1;last=e.score;
-  const row=node('tr','','');if(e.name==='You (demo)')row.className='player-score';
-  row.append(node('td',String(rank)),node('td',e.name),node('td',e.score+' / '+rooms.length));return row;
- }));
-}
-$('demo-day').addEventListener('change',renderPuzzles);
-$('answer-form').addEventListener('submit',async e=>{
- e.preventDefault();if(!selected)return;
- const answer=$('answer').value.trim(),ticket=episode,{kind,item}=selected;
- if(!answer){feedback('Enter a sample answer to continue.','error');$('answer').focus();return}
- $('check-answer').disabled=true;$('check-answer').textContent='Checking…';feedback('Checking the sample answer.','');
- try{
-  const result=await adapter.submitAnswer({kind,id:item.id,answer,outcome:$('demo-outcome').value});
-  if(ticket!==episode)return;
-  if(!result.accepted){feedback('Not quite. This is the demo retry state.','error');$('answer').select();return}
-  if(!state[kind].includes(item.id))state[kind].push(item.id);
-  freshId=item.id;writeProgress();renderPuzzles();renderRooms();
-  $('answer-form').hidden=true;feedback(kind==='puzzles'?'Demo fragment collected.':'Demo room cleared. The next room is open if available.','ok');$('close-clue').focus();
- }catch{
-  if(ticket===episode)feedback('Couldn’t check that answer in the demo. You can try again.','error');
- }finally{
-  if(ticket===episode){$('check-answer').disabled=false;$('check-answer').textContent='Try demo answer'}
- }
-});
-$('challenge').addEventListener('close',()=>{
- const id=selected?.item.id;episode++;selected=null;
- document.querySelector('[data-clue-id="'+(id||'none')+'"]')?.focus();
- focusedTile?.classList.remove('opening');
-});
-function link(url,text){const a=node('a',text,'btn');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
-function setupForms(){
- let form;
- try{const u=new URL(CONFIG.minecraftFormUrl);
-  if(u.origin==='https://docs.google.com'&&/^\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+\/viewform\/?$/.test(u.pathname))form=u;
- }catch{}
- const mount=$('minecraft-form');
- if(form){const embed=new URL(form);embed.searchParams.set('embedded','true');const f=node('iframe','','form-frame');f.src=embed.href;f.title='Minecraft community submission form';f.loading='lazy';mount.append(f,link(form.href,'Open in Google Forms'))}
- else{mount.append(node('span','Registration form not connected','badge preview'),node('p','The official Google Form will appear here when it’s added. No entries are collected in this preview.','muted'))}
- let ticket;
- try{const u=new URL(CONFIG.artTicketUrl);if(u.origin==='https://discord.com'&&/^\/channels\/\d+\/\d+\/\d+\/?$/.test(u.pathname))ticket=u}catch{}
- if(ticket)$('art-action').append(link(ticket.href,'Open private submission panel'));
- else $('art-action').append(node('span','Entry link not connected','badge preview'));
-}
-const links=[...document.querySelectorAll('[data-page]')],views=[...document.querySelectorAll('[data-view]')];
-const ids={puzzles:'puzzles-title',hunt:'hunt-title',art:'art-title',minecraft:'mc-title',credits:'credits-title',schedule:'schedule-title',team:'team-title'};
-const destinations={
- puzzles:['Advent Hall','Ruvvi’s Puzzles'],
- hunt:['Lookout Spire Station','Christmas Treasure Hunt'],
- art:['Ornament Junction','Christmas Art Contest'],
- minecraft:['Blockwood Terminal','Minecraft Community']
+
+const puzzles = [
+  {
+    id: 'day-1',
+    day: 20,
+    title: 'Day 1',
+    type: 'mcq',
+    prompt: "What is Nanase Ruvvi's favorite game series?",
+    options: ['Final Fantasy', 'The Legend of Zelda', 'Silent Hill', 'Resident Evil'],
+    embedUrl: 'https://www.youtube.com/embed/Qb1FrarWGiY?si=__uYDYrenlf-fB2k',
+    liveUrl: 'https://www.youtube.com/live/Qb1FrarWGiY?si=sI36ywXuGi_9CVMj',
+    image: '',
+    code: 'Fragment 1'
+  },
+  ...Array.from({ length: 5 }, (_, idx) => {
+    const i = idx + 1;
+    return {
+      id: 'day-' + (i + 1),
+      day: i + 20,
+      title: 'Day ' + (i + 1),
+      prompt: [
+        'Count the decorations in the clue picture.',
+        'Look for a letter tucked in the illustration.',
+        'Find a repeating symbol.',
+        'Identify the odd one out.',
+        'Put the fragments in order.',
+        'Bring your fragments together and solve the final riddle.'
+      ][i],
+      image: '',
+      code: 'Fragment ' + (i + 1)
+    };
+  })
+];
+
+const rooms = [
+  {
+    id: 'lounge',
+    title: 'Christmas Lounge',
+    dateLabel: '20 Dec',
+    type: 'secret',
+    prompt: 'Find the hidden objects and read their first letters in numbered order. Whose name unlocks the next clue?',
+    image: 'assets/hunt-clue-1.jpg',
+    imageAlt: 'Find the hidden objects clue sheet'
+  },
+  { id: 'workshop', title: 'Ornament Workshop', dateLabel: '21 Dec', prompt: 'Check the ornaments for something that does not match.', image: '' },
+  { id: 'spire', title: 'Lookout Spire', dateLabel: '22 Dec', prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
+  { id: 'vault', title: 'Winter Vault', dateLabel: '23 Dec', prompt: 'Use the hunt clues to open the final lock.', image: '' }
+];
+
+const demoScores = [
+  { name: 'Demo player A', score: 3 },
+  { name: 'Demo player B', score: 2 },
+  { name: 'Demo player C', score: 1 }
+];
+
+const $ = id => document.getElementById(id);
+const node = (tag, text, cls) => {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
 };
-const counter=$('ticket-counter'),ride=$('fiesta-ride');
-let current,rideTimer,rideTarget;
-function cancelRide(){
- clearTimeout(rideTimer);rideTarget=null;ride.classList.remove('is-running');
- if(ride.open)ride.close();
+
+const stateKey = 'winter-burrow-ui-v2';
+function readProgress() {
+  try {
+    const v = JSON.parse(localStorage.getItem(stateKey));
+    return {
+      puzzles: Array.isArray(v?.puzzles) ? v.puzzles : [],
+      wrongPuzzles: Array.isArray(v?.wrongPuzzles) ? v.wrongPuzzles : [],
+      rooms: Array.isArray(v?.rooms) ? v.rooms : [],
+      wrongRooms: Array.isArray(v?.wrongRooms) ? v.wrongRooms : []
+    };
+  } catch {
+    return { puzzles: [], wrongPuzzles: [], rooms: [], wrongRooms: [] };
+  }
 }
-function navigate(focus=false){
- const requested=location.hash.slice(1);
- const page=Object.hasOwn(ids,requested)?requested:null;
- const next=page||(requested==='map'?'map':'tickets');
- counter.hidden=next!=='tickets';
- $('map').hidden=next!=='map';
- $('event-content').hidden=!page;
- for(const v of views)v.hidden=v.dataset.view!==page;
- for(const a of links){if(a.dataset.page===next)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
- if(focus)$(page?ids[page]:next==='map'?'title':'ticket-station-title')?.focus();
- current=next;
+const state = readProgress();
+function writeProgress() {
+  try { localStorage.setItem(stateKey, JSON.stringify(state)); } catch {}
 }
-function finishRide(){
- const target=rideTarget;
- if(!target)return;
- cancelRide();
- location.hash=target;
+
+const adapter = {
+  async submitAnswer({ answer, outcome }) {
+    await new Promise(resolve => setTimeout(resolve, 240));
+    if (outcome === 'offline') throw new Error('Simulated connection error');
+    return answer.trim() && outcome === 'accept' ? { accepted: true } : { accepted: false };
+  }
+};
+
+let selected = null, focusedTile = null, episode = 0, freshId = '';
+let huntTimerInterval = null, huntSecondsLeft = 100;
+
+function stopHuntTimer() {
+  if (huntTimerInterval) {
+    clearInterval(huntTimerInterval);
+    huntTimerInterval = null;
+  }
 }
-window.addEventListener('hashchange',()=>{if(rideTarget)cancelRide();navigate(true)});
-$('skip-ride').addEventListener('click',finishRide);
-ride.addEventListener('cancel',event=>{event.preventDefault();finishRide()});
-links.forEach(a=>a.addEventListener('click',event=>{
- const target=a.dataset.page;
- if(current===target){$(ids[current])?.focus();return;}
- if(!a.hasAttribute('data-ride')||!Object.hasOwn(destinations,target)||reduce.matches||event.defaultPrevented||
-     event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||typeof ride.showModal!=='function')return;
- event.preventDefault();
- if(ride.open)return;
- rideTarget=target;
- $('ride-title').textContent=destinations[target][0];
- $('ride-event').textContent=destinations[target][1];
- ride.showModal();
- $('skip-ride').focus({preventScroll:true});
- ride.classList.add('is-running');
- rideTimer=setTimeout(finishRide,1500);
+
+function updateHuntTimerUi() {
+  const bar = $('hunt-timer-bar');
+  const txt = $('hunt-timer-text');
+  const fill = $('hunt-timer-fill');
+  if (!bar || !txt || !fill) return;
+  txt.textContent = `${huntSecondsLeft}s`;
+  fill.style.width = `${Math.max(0, huntSecondsLeft)}%`;
+  bar.classList.toggle('is-urgent', huntSecondsLeft <= 20);
+}
+
+function startHuntTimer(item) {
+  stopHuntTimer();
+  huntSecondsLeft = 100;
+  const bar = $('hunt-timer-bar');
+  if (bar) bar.hidden = false;
+  updateHuntTimerUi();
+
+  huntTimerInterval = setInterval(async () => {
+    huntSecondsLeft--;
+    updateHuntTimerUi();
+    if (huntSecondsLeft <= 0) {
+      stopHuntTimer();
+      $('check-answer').disabled = true;
+      $('answer').disabled = true;
+      feedback('Time’s up! Counted as no submission.', 'error');
+      if (CONFIG.discordVerifyEndpoint) {
+        try {
+          await fetch(CONFIG.discordVerifyEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+            },
+            body: JSON.stringify({
+              action: 'submit_room',
+              userId: discordUser?.userId || null,
+              sessionId: discordUser?.sessionId || null,
+              discordId: discordUser?.discordId || '',
+              handle: discordUser?.handle || 'Guest',
+              roomId: item.id,
+              answer: '',
+              timedOut: true,
+              remainingSeconds: 0
+            })
+          });
+        } catch {}
+      }
+    }
+  }, 1000);
+}
+const doorSvg = key => '<svg class="door-graphic" viewBox="0 0 80 94" aria-hidden="true"><path d="M9 89V36a31 31 0 0 1 62 0v53Z" fill="#6f3c46" stroke="#4d2931" stroke-width="2"/><g class="door-leaf" fill="#ae737d" stroke="#fff0d5" stroke-width="1.4"><path d="M13 87V36a27 27 0 0 1 54 0v51Z"/><path d="M23 75V38a17 17 0 0 1 34 0v37ZM16 86h48" fill="none"/><circle cx="58" cy="55" r="2" fill="#f5da9b"/></g><path d="M6 89h68v3H6Z" fill="#a77b5a"/>' + (
+  key === 'locked' ? '<path d="M34 52v-5a6 6 0 0 1 12 0v5" stroke="#fff2dd" fill="none" stroke-width="2"/><rect x="32" y="51" width="16" height="12" rx="2" fill="#fff2dd"/>' :
+  key === 'complete' ? '<circle cx="40" cy="52" r="12" fill="#236b47" stroke="#b9ebd0"/><path d="m34 52 4 4 8-9" stroke="#fff" stroke-width="2.4" fill="none"/>' :
+  key === 'wrong' ? '<circle cx="40" cy="52" r="12" fill="#a8203e" stroke="#f7c8d2"/><path d="m35 47 10 10m0-10-10 10" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>' :
+  '<path d="m40 40 2 8 8 2-8 2-2 8-2-8-8-2 8-2Z" fill="#ffe5a1"/>') + '</svg>';
+
+function openChallenge(kind, item, b) {
+  selected = { kind, item };
+  episode++;
+  focusedTile = b;
+  const isMcq = item.type === 'mcq' && Array.isArray(item.options);
+  const isSecret = item.type === 'secret';
+  $('challenge-label').textContent = isMcq
+    ? 'Advent clue sheet · Multiple Choice'
+    : isSecret
+      ? 'Hunt 01 · 20–23 Dec'
+      : kind === 'puzzles' ? 'Advent clue sheet · preview' : 'Hunt clue sheet · preview';
+  $('challenge-title').textContent = item.title;
+  $('challenge-prompt').textContent = item.prompt;
+  const clueBox = $('clue-image');
+  if (item.embedUrl) {
+    clueBox.className = 'clue-art has-video';
+    const lbl = node('span', 'Watch the live for clue', 'clue-video-label');
+    const iframe = document.createElement('iframe');
+    iframe.className = 'clue-video-frame';
+    iframe.src = item.embedUrl;
+    iframe.title = 'YouTube video player';
+    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.allowFullscreen = true;
+    const ytLink = node('a', 'Watch on YouTube ↗', 'clue-video-link');
+    ytLink.href = item.liveUrl || item.embedUrl;
+    ytLink.target = '_blank';
+    ytLink.rel = 'noopener noreferrer';
+    clueBox.replaceChildren(lbl, iframe, ytLink);
+  } else {
+    clueBox.className = 'clue-art';
+    clueBox.replaceChildren(item.image ? Object.assign(node('img'), { src: item.image, alt: item.imageAlt || 'Clue illustration' }) : node('span', 'Clue artwork will appear here'));
+  }
+
+  const done = state[kind].includes(item.id);
+  $('answer-form').hidden = done;
+  $('text-answer-fields').hidden = isMcq;
+  const timerBar = $('hunt-timer-bar');
+  if (kind === 'rooms' && !done) {
+    startHuntTimer(item);
+  } else {
+    stopHuntTimer();
+    if (timerBar) timerBar.hidden = true;
+  }
+  const outcomeWrap = $('demo-outcome')?.closest('label');
+  if (outcomeWrap) outcomeWrap.hidden = isSecret;
+  const ansInput = $('answer');
+  if (ansInput) ansInput.disabled = false;
+  if (ansInput && ansInput.previousSibling) {
+    ansInput.previousSibling.textContent = isSecret ? 'Enter the secret word' : 'Your sample answer';
+  }
+  if (ansInput) ansInput.placeholder = isSecret ? 'Type the secret word…' : 'Try any sample text';
+  const mcqBox = $('mcq-options');
+  mcqBox.hidden = !isMcq;
+  if (isMcq) {
+    mcqBox.replaceChildren(...item.options.map((opt, idx) => {
+      const lbl = node('label', '', 'mcq-option');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'mcq-choice';
+      radio.value = opt;
+      radio.id = 'mcq-opt-' + idx;
+      lbl.append(radio, node('span', opt));
+      return lbl;
+    }));
+  } else {
+    mcqBox.replaceChildren();
+  }
+
+  $('answer').value = '';
+  $('check-answer').disabled = false;
+  $('check-answer').textContent = (isMcq || isSecret) ? 'Submit Answer' : 'Try demo answer';
+  feedback(
+    done
+      ? 'Already completed in this browser.'
+      : isMcq
+        ? 'Select the correct answer to unlock Fragment 1.'
+        : isSecret
+          ? 'Solve the clue image and enter the secret word.'
+          : 'No official answers are checked in this demo.',
+    done ? 'ok' : ''
+  );
+  $('challenge').showModal();
+}
+
+function feedback(text, tone) {
+  const box = $('answer-feedback');
+  box.dataset.tone = tone;
+  if (tone === 'ok') {
+    const icon = node('span', '✓', 'fb-icon ok');
+    icon.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(icon, node('span', text));
+  } else if (tone === 'error') {
+    const icon = node('span', '✕', 'fb-icon err');
+    icon.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(icon, node('span', text));
+  } else {
+    box.textContent = text;
+  }
+}
+
+function renderPuzzles() {
+  const day = Number($('demo-day').value);
+  $('puzzle-count').textContent = puzzles.filter(p => state.puzzles.includes(p.id)).length + ' of 6 fragments collected';
+  $('puzzle-grid').replaceChildren(...puzzles.map(p => {
+    const done = state.puzzles.includes(p.id);
+    const wrong = !done && state.wrongPuzzles.includes(p.id);
+    const locked = p.day > day && !done;
+    const key = done ? 'complete' : locked ? 'locked' : wrong ? 'wrong' : 'open';
+    const b = node('button', '', 'door');
+    b.type = 'button'; b.disabled = locked; b.dataset.state = key; b.dataset.clueId = p.id;
+    b.innerHTML = doorSvg(key);
+    const badgeLabel = done ? '✓ Solved' : locked ? 'Locked' : wrong ? '✕ Wrong' : 'Available';
+    b.append(node('strong', p.title), node('small', p.day + ' Dec'), node('span', badgeLabel, 'badge'));
+    b.addEventListener('click', () => { b.classList.add('opening'); openChallenge('puzzles', p, b); });
+    return b;
+  }));
+  const ordLabels = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+  const grid = $('puzzle-image-grid');
+  if (grid) {
+    grid.replaceChildren(...puzzles.map((p, i) => {
+      const done = state.puzzles.includes(p.id);
+      const slot = node('div', '', 'puzzle-slot' + (done ? ' unlocked' : ''));
+      if (done) {
+        const img = document.createElement('img');
+        img.src = `assets/puzzle-piece-${i + 1}.png`;
+        img.alt = `Puzzle piece ${i + 1}`;
+        slot.append(img);
+      } else {
+        slot.textContent = ordLabels[i] || String(i + 1);
+      }
+      return slot;
+    }));
+  }
+  $('fragment-strip').replaceChildren(...puzzles.map((p, i) => {
+    const done = state.puzzles.includes(p.id);
+    const wrong = !done && state.wrongPuzzles.includes(p.id);
+    const f = node(
+      'span',
+      done ? '✓' : wrong ? '✕' : String(i + 1),
+      'fragment' + (done ? ' sealed' : wrong ? ' wrong' : '') + (freshId === p.id ? ' fresh' : '')
+    );
+    f.setAttribute('aria-label', p.code + (done ? ' collected' : wrong ? ' wrong attempt' : ' missing'));
+    return f;
+  }));
+}
+
+function renderRooms() {
+  const board = $('rooms');
+  board.querySelectorAll('.room').forEach(e => e.remove());
+  for (const [i, p] of rooms.entries()) {
+    const done = state.rooms.includes(p.id);
+    const wrong = !done && state.wrongRooms.includes(p.id);
+    const locked = i > 0 && !state.rooms.includes(rooms[i - 1].id);
+    const b = node('button', '', 'room');
+    b.type = 'button'; b.disabled = locked;
+    b.dataset.state = done ? 'complete' : locked ? 'locked' : wrong ? 'wrong' : 'open';
+    b.dataset.clueId = p.id;
+    const badgeText = done ? '✓ Cleared' : locked ? 'Locked' : wrong ? '✕ Wrong' : 'Current hunt';
+    b.append(node('small', `Hunt 0${i + 1} · ${p.dateLabel || ''}`), node('strong', p.title), node('span', badgeText, 'badge'));
+    b.addEventListener('click', () => openChallenge('rooms', p, b));
+    board.append(b);
+  }
+  const banner = $('hunt-secret-banner');
+  const wordEl = $('hunt-secret-word');
+  if (banner && wordEl) {
+    const unlocked = state.rooms.includes('lounge');
+    banner.hidden = !unlocked;
+    if (unlocked && !wordEl.textContent) {
+      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || 'Unlocked';
+    }
+  }
+  for (const [i, path] of [...board.querySelectorAll('.trail')].entries()) {
+    path.classList.toggle('cleared', state.rooms.includes(rooms[i].id));
+  }
+}
+
+$('demo-day').addEventListener('change', renderPuzzles);
+
+$('answer-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!selected) return;
+  const ticket = episode, { kind, item } = selected;
+  const isMcq = item.type === 'mcq';
+  const isSecret = item.type === 'secret';
+  const answer = isMcq
+    ? (document.querySelector('input[name="mcq-choice"]:checked')?.value || '')
+    : $('answer').value.trim();
+
+  if (!answer) {
+    feedback(isMcq ? 'Please select one of the options.' : 'Enter an answer to continue.', 'error');
+    if (!isMcq) $('answer').focus();
+    return;
+  }
+
+  $('check-answer').disabled = true;
+  $('check-answer').textContent = 'Checking…';
+  feedback('Checking your answer…', '');
+  try {
+    let result;
+    if (isMcq || isSecret) {
+      if (CONFIG.discordVerifyEndpoint) {
+        const res = await fetch(CONFIG.discordVerifyEndpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+          },
+          body: JSON.stringify({
+            action: isSecret ? 'submit_room' : 'submit_puzzle',
+            userId: discordUser?.userId || null,
+            sessionId: discordUser?.sessionId || null,
+            discordId: discordUser?.discordId || '',
+            handle: discordUser?.handle || 'Guest',
+            ...(isSecret ? { roomId: item.id, remainingSeconds: huntSecondsLeft, timedOut: false } : { puzzleId: item.id }),
+            answer
+          })
+        });
+        if (!res.ok) throw new Error('Submission failed');
+        result = await res.json();
+      } else {
+        result = { accepted: false };
+      }
+    } else {
+      result = await adapter.submitAnswer({ kind, id: item.id, answer, outcome: $('demo-outcome').value });
+    }
+
+    if (ticket !== episode) return;
+    if (kind === 'rooms') stopHuntTimer();
+    if (!result.accepted) {
+      if (kind === 'puzzles' && !state.wrongPuzzles.includes(item.id)) {
+        state.wrongPuzzles.push(item.id);
+        writeProgress();
+        renderPuzzles();
+      } else if (kind === 'rooms' && !state.wrongRooms.includes(item.id)) {
+        state.wrongRooms.push(item.id);
+        writeProgress();
+        renderRooms();
+      }
+      feedback((isMcq || isSecret || kind === 'rooms') ? 'Wrong Answer!' : 'Wrong answer! This is the demo retry state.', 'error');
+      if (!isMcq) $('answer').select();
+      return;
+    }
+    if (!state[kind].includes(item.id)) state[kind].push(item.id);
+    if (result.unlockedWord) {
+      try { sessionStorage.setItem('wbe-unlocked-word', result.unlockedWord); } catch {}
+      const wordEl = $('hunt-secret-word');
+      if (wordEl) wordEl.textContent = result.unlockedWord;
+    }
+    if (kind === 'puzzles') {
+      state.wrongPuzzles = state.wrongPuzzles.filter(id => id !== item.id);
+    } else if (kind === 'rooms') {
+      state.wrongRooms = state.wrongRooms.filter(id => id !== item.id);
+    }
+    freshId = item.id; writeProgress(); renderPuzzles(); renderRooms(); syncLiveLeaderboard();
+    if (!isMcq && !isSecret) {
+      logActivityToSupabase(kind === 'puzzles' ? 'puzzle_solved' : 'room_cleared', kind === 'puzzles' ? 'puzzles' : 'hunt', { id: item.id });
+    }
+    $('answer-form').hidden = true;
+    const ptsText = result.pointsEarned ? ` (+${result.pointsEarned} pts)` : '';
+    feedback(
+      (isSecret || kind === 'rooms')
+        ? `Correct Answer!${ptsText}`
+        : isMcq
+          ? 'Congratulations, your answer is correct!'
+          : 'Congratulations, your answer is correct!',
+      'ok'
+    );
+    $('close-clue').focus();
+  } catch {
+    if (ticket === episode) feedback('Couldn’t check that answer. You can try again.', 'error');
+  } finally {
+    if (ticket === episode) {
+      $('check-answer').disabled = false;
+      $('check-answer').textContent = (isMcq || isSecret) ? 'Submit Answer' : 'Try demo answer';
+    }
+  }
+});
+
+$('challenge').addEventListener('close', () => {
+  stopHuntTimer();
+  const id = selected?.item.id; episode++; selected = null;
+  document.querySelector('[data-clue-id="' + (id || 'none') + '"]')?.focus();
+  focusedTile?.classList.remove('opening');
+});
+
+function link(url, text) {
+  const a = node('a', text, 'btn');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
+
+function setupForms() {
+  let form;
+  try {
+    const u = new URL(CONFIG.minecraftFormUrl);
+    if (u.origin === 'https://docs.google.com' && /^\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+\/viewform\/?$/.test(u.pathname)) form = u;
+  } catch {}
+  const mount = $('minecraft-form');
+  if (form) {
+    const embed = new URL(form);
+    embed.searchParams.set('embedded', 'true');
+    const f = node('iframe', '', 'form-frame');
+    f.src = embed.href; f.title = 'Minecraft community submission form'; f.loading = 'lazy';
+    mount.append(f, link(form.href, 'Open in Google Forms'));
+  } else {
+    mount.append(node('span', 'Registration form not connected', 'badge preview'), node('p', 'The official Google Form will appear here when it’s added. No entries are collected in this preview.', 'muted spaced'));
+  }
+  let ticket;
+  try {
+    const u = new URL(CONFIG.artTicketUrl);
+    if (u.origin === 'https://discord.com' && /^\/channels\/\d+\/\d+\/\d+\/?$/.test(u.pathname)) ticket = u;
+  } catch {}
+  if (ticket) $('art-action').append(link(ticket.href, 'Open private submission panel'));
+  else $('art-action').append(node('span', 'Entry link not connected', 'badge preview'));
+}
+
+/* ==================== ROUTE MAP, LIVE TRAIN TRACKER & RIDE TRANSITIONS ==================== */
+const links = [...document.querySelectorAll('[data-page]')];
+const views = [...document.querySelectorAll('[data-view]')];
+const ids = {
+  puzzles: 'puzzles-title', hunt: 'hunt-title', art: 'art-title',
+  minecraft: 'mc-title', credits: 'credits-title', schedule: 'schedule-title', team: 'team-title'
+};
+const destinations = {
+  puzzles:   { num: '01', station: 'Advent Hall',           event: 'Ruvvi’s Puzzles',         x: 20 },
+  hunt:      { num: '02', station: 'Lookout Spire Station', event: 'Christmas Treasure Hunt', x: 62.5 },
+  art:       { num: '03', station: 'Ornament Junction',     event: 'Christmas Art Contest',   x: 40.5 },
+  minecraft: { num: '04', station: 'Blockwood Terminal',    event: 'Minecraft Community',     x: 79.5 }
+};
+
+const counter = $('ticket-counter');
+const mapEl = $('map');
+const rideScreen = $('ride-screen');
+const liveTrain = $('live-train-marker');
+let current, currentStation = null, currentTrainX = 8;
+let mapGlideTimer = null, rideTimer = null, rideAnimFrame = null, rideTarget = null;
+
+function updateLiveTrain(stationKey) {
+  if (!liveTrain) return;
+  if (!stationKey || !destinations[stationKey]) {
+    liveTrain.hidden = true;
+    document.querySelectorAll('.route-stop[data-page]').forEach(el => el.classList.remove('is-current'));
+    return;
+  }
+  const targetX = destinations[stationKey].x;
+  liveTrain.hidden = false;
+  liveTrain.classList.remove('is-facing-left');
+  liveTrain.style.setProperty('--train-x', targetX + '%');
+  $('train-here-pill').textContent = 'CURRENT';
+  document.querySelectorAll('.route-stop[data-page]').forEach(el => {
+    el.classList.toggle('is-current', el.dataset.page === stationKey);
+  });
+}
+
+function cancelRide() {
+  clearTimeout(mapGlideTimer);
+  clearTimeout(rideTimer);
+  if (rideAnimFrame) { cancelAnimationFrame(rideAnimFrame); rideAnimFrame = null; }
+  rideTarget = null;
+  rideScreen.classList.remove('is-running');
+  rideScreen.hidden = true;
+}
+
+function navigate(focus = false) {
+  const requested = location.hash.slice(1);
+  const page = Object.hasOwn(ids, requested) ? requested : null;
+  const next = page || (requested === 'map' ? 'map' : 'tickets');
+
+  if (page && destinations[page]) {
+    currentStation = page;
+    $('current-station-pill').textContent = `Current stop: ${destinations[page].num} · ${destinations[page].station}`;
+    logActivityToSupabase('visit_station', page, { station: destinations[page].station });
+  } else if (page) {
+    $('current-station-pill').textContent = 'Winter Burrow Express';
+  }
+
+  counter.hidden = next !== 'tickets';
+  mapEl.hidden = next !== 'map';
+  rideScreen.hidden = true;
+  $('event-content').hidden = !page;
+
+  if (next === 'map') {
+    updateLiveTrain(currentStation);
+  }
+
+  for (const v of views) v.hidden = v.dataset.view !== page;
+  for (const a of links) {
+    if (a.dataset.page === next) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  if (focus) $(page ? ids[page] : next === 'map' ? 'title' : 'ticket-station-title')?.focus();
+  current = next;
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function startRideScreen(target, isReturning = false) {
+  const info = destinations[target];
+  rideTarget = target;
+  rideScreen.classList.toggle('is-returning', isReturning);
+  $('ride-route-label').textContent = isReturning
+    ? `WINTER BURROW EXPRESS / RETURN TO ROUTE ${info.num}`
+    : `WINTER BURROW EXPRESS / ROUTE ${info.num}`;
+  $('ride-title').textContent = isReturning
+    ? `Returning to: ${info.station}`
+    : `Next stop: ${info.station}`;
+  $('ride-event').textContent = info.event;
+  $('ride-station-sub').textContent = info.station.toUpperCase();
+  $('ride-num').textContent = info.num;
+  const valEl = rideScreen.querySelector('.ride-validation');
+  if (valEl) {
+    valEl.innerHTML = isReturning
+      ? '↩ RETURN JOURNEY <span class="muted">ONE WAY / DEC 20–25</span>'
+      : '✓ TICKET VALIDATED <span class="muted">ONE WAY / DEC 20–25</span>';
+  }
+
+  showOnlyScreen('ride');
+
+  // Trigger smooth train-across-panorama animation via requestAnimationFrame
+  const trainEl = $('ride-train-moving');
+  const duration = 1650;
+  const start = performance.now();
+  const startX = isReturning ? 102 : -10;
+  const endX = isReturning ? -12 : 102;
+  if (trainEl) trainEl.style.left = startX + '%';
+  function stepRide(now) {
+    if (!rideTarget) return;
+    const t = Math.min(1, (now - start) / duration);
+    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    if (trainEl) trainEl.style.left = (startX + eased * (endX - startX)) + '%';
+    if (t < 1) rideAnimFrame = requestAnimationFrame(stepRide);
+  }
+  rideAnimFrame = requestAnimationFrame(stepRide);
+  $('skip-ride').focus({ preventScroll: true });
+
+  rideTimer = setTimeout(finishRide, 1750);
+}
+
+function finishRide() {
+  const target = rideTarget;
+  if (!target) return;
+  cancelRide();
+  location.hash = target;
+}
+
+window.addEventListener('hashchange', () => {
+  if (rideTarget || mapGlideTimer) cancelRide();
+  navigate(true);
+});
+
+$('skip-ride').addEventListener('click', finishRide);
+
+const discordUserKey = 'wbe-discord-user-v1';
+let discordUser = (() => {
+  try { return JSON.parse(localStorage.getItem(discordUserKey) || 'null'); }
+  catch { return null; }
+})();
+let pendingHallTarget = sessionStorage.getItem('wbe-pending-hall') || null;
+const introScreen = $('ruvvi-intro-screen');
+const authScreen = $('discord-auth-screen');
+const notInGngScreen = $('not-in-gng-screen');
+
+function saveDiscordUser(user) {
+  discordUser = user;
+  try {
+    if (user) localStorage.setItem(discordUserKey, JSON.stringify(user));
+    else localStorage.removeItem(discordUserKey);
+  } catch {}
+  renderAuthStatus();
+}
+
+function renderAuthStatus() {
+  const bar = $('auth-status-bar');
+  if (!bar) return;
+  if (discordUser?.handle && discordUser?.verified) {
+    bar.hidden = false;
+    const shortUid = discordUser.userId ? ` · ID: ${String(discordUser.userId).slice(0, 8)}` : '';
+    $('auth-user-label').textContent = `Discord: ${discordUser.handle}${shortUid} · Christmas Participants`;
+  } else {
+    bar.hidden = true;
+  }
+}
+
+function showOnlyScreen(screenName) {
+  if (introScreen) introScreen.hidden = screenName !== 'intro';
+  counter.hidden = screenName !== 'tickets';
+  mapEl.hidden = screenName !== 'map';
+  rideScreen.hidden = screenName !== 'ride';
+  if (authScreen) authScreen.hidden = screenName !== 'auth';
+  if (notInGngScreen) notInGngScreen.hidden = screenName !== 'not-in-gng';
+  $('event-content').hidden = screenName !== 'event';
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function openDiscordAuthScreen(target) {
+  pendingHallTarget = target;
+  try { sessionStorage.setItem('wbe-pending-hall', target || ''); } catch {}
+  const info = target && destinations[target] ? destinations[target] : null;
+  $('discord-auth-sub').innerHTML = info
+    ? `Sign in with Discord to enter <strong>${info.station}</strong> (${info.event}). Requires our server &amp; <strong>${CONFIG.discordRoleName}</strong> role.`
+    : `Only members of our Discord server with the <strong>${CONFIG.discordRoleName}</strong> role can board.`;
+  $('discord-auth-error').hidden = true;
+  const previewFields = $('discord-preview-fields');
+  if (previewFields) previewFields.hidden = Boolean(CONFIG.discordClientId);
+  const note = $('discord-oauth-note');
+  if (note) note.hidden = Boolean(CONFIG.discordClientId);
+  $('discord-handle').value = discordUser?.handle || '';
+  showOnlyScreen('auth');
+  $('discord-auth-title')?.focus();
+}
+
+function showNotInGngScreen(reasonText) {
+  if (reasonText) $('not-gng-reason').textContent = reasonText;
+  const joinBtn = $('btn-join-discord');
+  if (joinBtn) {
+    if (CONFIG.discordInviteUrl) {
+      joinBtn.href = CONFIG.discordInviteUrl;
+      joinBtn.hidden = false;
+    } else {
+      joinBtn.href = '#';
+      joinBtn.hidden = false;
+    }
+  }
+  showOnlyScreen('not-in-gng');
+  $('not-gng-title')?.focus();
+}
+
+$('btn-join-discord')?.addEventListener('click', e => {
+  if (!CONFIG.discordInviteUrl) {
+    e.preventDefault();
+    $('not-gng-reason').textContent = 'Set CONFIG.discordInviteUrl in app.js to link directly to your Discord server invite.';
+  }
+});
+
+$('btn-retry-discord')?.addEventListener('click', () => {
+  saveDiscordUser(null);
+  openDiscordAuthScreen(pendingHallTarget);
+});
+
+$('btn-gng-back')?.addEventListener('click', e => {
+  e.preventDefault();
+  location.hash = 'tickets';
+  navigate(true);
+});
+
+$('btn-signout')?.addEventListener('click', () => {
+  logActivityToSupabase('signout', null, {});
+  saveDiscordUser(null);
+  if (current && Object.hasOwn(destinations, current)) {
+    location.hash = 'tickets';
+  }
+});
+
+$('btn-discord-cancel')?.addEventListener('click', e => {
+  e.preventDefault();
+  pendingHallTarget = null;
+  try { sessionStorage.removeItem('wbe-pending-hall'); } catch {}
+  navigate(true);
+});
+
+function buildDiscordOAuthUrl() {
+  const redirectUri = window.location.origin + window.location.pathname;
+  const params = new URLSearchParams({
+    client_id: CONFIG.discordClientId,
+    redirect_uri: redirectUri,
+    response_type: 'token',
+    scope: 'identify guilds guilds.members.read',
+    prompt: 'consent'
+  });
+  return `https://discord.com/oauth2/authorize?${params.toString()}`;
+}
+
+async function logActivityToSupabase(eventType, stationKey, detail) {
+  if (!CONFIG.discordVerifyEndpoint || !discordUser?.discordId) return;
+  try {
+    await fetch(CONFIG.discordVerifyEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+      },
+      body: JSON.stringify({
+        action: 'log_activity',
+        userId: discordUser.userId || null,
+        sessionId: discordUser.sessionId || null,
+        discordId: discordUser.discordId,
+        handle: discordUser.handle,
+        eventType,
+        stationKey,
+        detail,
+        puzzles: state.puzzles,
+        rooms: state.rooms
+      })
+    });
+  } catch {}
+}
+
+async function syncLiveLeaderboard() {
+  const tbody = $('leaderboard');
+  if (!tbody) return;
+  const renderEmpty = () => {
+    const row = node('tr', '', '');
+    const td = node('td', 'No scores yet — be the first to complete a hunt!', 'muted');
+    td.colSpan = 4;
+    row.append(td);
+    tbody.replaceChildren(row);
+  };
+  if (!CONFIG.discordVerifyEndpoint) { renderEmpty(); return; }
+  try {
+    const res = await fetch(CONFIG.discordVerifyEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+      },
+      body: JSON.stringify({ action: 'leaderboard' })
+    });
+    if (!res.ok) { renderEmpty(); return; }
+    const data = await res.json();
+    if (Array.isArray(data?.scores) && data.scores.length > 0) {
+      let rank = 0, last = -1;
+      tbody.replaceChildren(...data.scores.map((e, i) => {
+        if (e.score !== last) rank = i + 1;
+        last = e.score;
+        const row = node('tr', '', '');
+        if (discordUser?.handle && e.name === discordUser.handle) row.className = 'player-score';
+        row.append(
+          node('td', String(rank)),
+          node('td', e.name),
+          node('td', `${e.huntsCleared ?? 0} / ${rooms.length}`),
+          node('td', `${e.score} pts`)
+        );
+        return row;
+      }));
+    } else {
+      renderEmpty();
+    }
+  } catch {
+    renderEmpty();
+  }
+}
+
+async function verifyDiscordToken(accessToken) {
+  if (CONFIG.discordVerifyEndpoint) {
+    const res = await fetch(CONFIG.discordVerifyEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
+      },
+      body: JSON.stringify({ action: 'verify_discord', accessToken })
+    });
+    if (!res.ok) throw new Error('Verification endpoint failed');
+    return await res.json();
+  }
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const userRes = await fetch('https://discord.com/api/v10/users/@me', { headers });
+  if (!userRes.ok) throw new Error('Failed to load Discord user');
+  const user = await userRes.json();
+  const handle = user.global_name || user.username;
+
+  if (!CONFIG.discordGuildId) {
+    return { inGuild: true, hasRole: true, handle: '@' + handle };
+  }
+  const memRes = await fetch(`https://discord.com/api/v10/users/@me/guilds/${CONFIG.discordGuildId}/member`, { headers });
+  if (!memRes.ok) {
+    return { inGuild: false, hasRole: false, handle: '@' + handle };
+  }
+  const member = await memRes.json();
+  const roles = Array.isArray(member.roles) ? member.roles : [];
+  const hasRole = CONFIG.discordRoleId ? roles.includes(CONFIG.discordRoleId) : roles.length > 0;
+  return { inGuild: true, hasRole, handle: '@' + handle };
+}
+
+(async function handleOAuthCallback() {
+  if (!location.hash.includes('access_token=')) return;
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  const token = hashParams.get('access_token');
+  if (!token) return;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  try {
+    const res = await verifyDiscordToken(token);
+    if (!res.inGuild || !res.hasRole) {
+      saveDiscordUser(null);
+      showNotInGngScreen('Your Discord account is missing our server membership or the Christmas Participants role.');
+      return;
+    }
+    saveDiscordUser({
+      userId: res.userId,
+      sessionId: res.sessionId,
+      discordId: res.discordId,
+      handle: res.handle,
+      avatarUrl: res.avatarUrl,
+      verified: true
+    });
+    if (res.progress) {
+      if (Array.isArray(res.progress.puzzles)) state.puzzles = [...new Set([...state.puzzles, ...res.progress.puzzles])];
+      if (Array.isArray(res.progress.rooms)) state.rooms = [...new Set([...state.rooms, ...res.progress.rooms])];
+      writeProgress(); renderPuzzles(); renderRooms();
+    }
+    const target = pendingHallTarget;
+    pendingHallTarget = null;
+    try { sessionStorage.removeItem('wbe-pending-hall'); } catch {}
+    if (target && destinations[target]) {
+      currentStation = target;
+      startRideScreen(target, false);
+    }
+  } catch {
+    openDiscordAuthScreen(pendingHallTarget);
+    const err = $('discord-auth-error');
+    err.textContent = 'Could not verify Discord OAuth session. Please try again.';
+    err.hidden = false;
+  }
+})();
+
+$('discord-auth-form')?.addEventListener('submit', e => {
+  e.preventDefault();
+  if (CONFIG.discordClientId) {
+    window.location.href = buildDiscordOAuthUrl();
+    return;
+  }
+  const raw = $('discord-handle').value.trim();
+  if (raw.length < 2) {
+    const err = $('discord-auth-error');
+    err.textContent = 'Enter your Discord username (e.g. @winterbunny) to continue.';
+    err.hidden = false;
+    $('discord-handle').focus();
+    return;
+  }
+  const handle = raw.startsWith('@') ? raw : '@' + raw;
+  const roleChoice = $('discord-preview-role')?.value || 'participant';
+  if (roleChoice !== 'participant') {
+    saveDiscordUser(null);
+    showNotInGngScreen(`${handle} does not have the "${CONFIG.discordRoleName}" role in our Discord server yet.`);
+    return;
+  }
+  saveDiscordUser({ handle, verified: true });
+  const target = pendingHallTarget;
+  pendingHallTarget = null;
+  try { sessionStorage.removeItem('wbe-pending-hall'); } catch {}
+  if (target && destinations[target]) {
+    const prevStation = currentStation;
+    const isReturning = Boolean(prevStation && destinations[prevStation] && destinations[target].x < destinations[prevStation].x);
+    currentStation = target;
+    startRideScreen(target, isReturning);
+  } else {
+    navigate(true);
+  }
+});
+
+const LOCKED_HALLS = {
+  art: {
+    eyebrow: '03 / ORNAMENT JUNCTION · LOCKED',
+    title: 'Christmas Art Contest',
+    message: 'Oops! The competition will begin at 21 December. Please check Discord for announcements!'
+  },
+  minecraft: {
+    eyebrow: '04 / BLOCKWOOD TERMINAL · LOCKED',
+    title: 'Minecraft Community Registration',
+    message: 'Oops! Registration will begin at 21 December. Please check Discord for announcements!'
+  }
+};
+
+function showLockedHallDialog(key) {
+  const info = LOCKED_HALLS[key];
+  const dlg = $('locked-event-dialog');
+  if (!info || !dlg) return;
+  $('locked-event-eyebrow').textContent = info.eyebrow;
+  $('locked-event-title').textContent = info.title;
+  $('locked-event-msg').textContent = info.message;
+  const linkEl = $('locked-discord-link');
+  if (linkEl) {
+    linkEl.href = CONFIG.discordInviteUrl || '#';
+    linkEl.hidden = !CONFIG.discordInviteUrl;
+  }
+  dlg.showModal();
+  $('close-locked-dialog')?.focus();
+}
+
+// Override navigate so intro screen & auth screens behave cleanly
+const _origNavigate = navigate;
+navigate = function(focus = false) {
+  const requested = location.hash.slice(1);
+  const page = Object.hasOwn(ids, requested) ? requested : null;
+  if (page && Object.hasOwn(LOCKED_HALLS, page)) {
+    history.replaceState(null, '', '#tickets');
+    _origNavigate(focus);
+    showLockedHallDialog(page);
+    return;
+  }
+  if (page && Object.hasOwn(destinations, page) && !(discordUser?.handle && discordUser?.verified)) {
+    openDiscordAuthScreen(page);
+    return;
+  }
+  if (introScreen && !introScreen.hidden) return;
+  if (authScreen) authScreen.hidden = true;
+  if (notInGngScreen) notInGngScreen.hidden = true;
+  _origNavigate(focus);
+};
+
+links.forEach(a => a.addEventListener('click', event => {
+  const target = a.dataset.page;
+  if (current === target) { $(ids[current])?.focus(); return; }
+  if (!a.hasAttribute('data-ride') || !Object.hasOwn(destinations, target) ||
+      event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  if (rideTarget) return;
+
+  if (Object.hasOwn(LOCKED_HALLS, target)) {
+    showLockedHallDialog(target);
+    return;
+  }
+
+  if (!(discordUser?.handle && discordUser?.verified)) {
+    openDiscordAuthScreen(target);
+    return;
+  }
+
+  const prevStation = currentStation;
+  const isReturning = Boolean(prevStation && destinations[prevStation] && destinations[target].x < destinations[prevStation].x);
+  currentStation = target;
+  startRideScreen(target, isReturning);
 }));
-navigate();
-renderPuzzles();renderRooms();setupForms();
-const intro=$('intro'),introStage=$('intro-stage'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let introTimer,frame;
-function stopIntroPlayback(){clearTimeout(introTimer);cancelAnimationFrame(frame);introStage.classList.remove('playing')}
-function startIntroPlayback(){stopIntroPlayback();frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{if(!intro.open||document.hidden)return;introStage.classList.add('playing');introTimer=setTimeout(()=>{if(intro.open)intro.close()},2800)})})}
-let pending=false; // The ticket counter is the first screen. The logo can still be replayed from the map.
-function playIntro(){if(intro.open||document.hidden)return;pending=false;intro.showModal();startIntroPlayback()}
-$('replay').addEventListener('click',playIntro);
-intro.addEventListener('close',stopIntroPlayback);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopIntroPlayback();else if(intro.open)startIntroPlayback();else if(pending&&!reduce.matches)playIntro()});
-if(pending)playIntro();
+
+renderAuthStatus();
+renderPuzzles();
+renderRooms();
+syncLiveLeaderboard();
+setupForms();
+
+/* ==================== STARTING FROSTY RUVVI LOGO SCREEN ==================== */
+(function initRuvviIntroScreen() {
+  const wrap = $('ruvvi-embed');
+  const canvas = $('ruvvi-snow-canvas');
+  const skipBtn = $('splash-skip');
+  if (!introScreen || !wrap || !canvas) {
+    navigate();
+    return;
+  }
+  const ctx = canvas.getContext('2d');
+  let autoCloseTimer = null;
+
+  function resize() {
+    canvas.width = wrap.clientWidth || 440;
+    canvas.height = wrap.clientHeight || 440;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const flakes = Array.from({ length: 42 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 2.6 + 1,
+    s: Math.random() * 0.9 + 0.35,
+    d: Math.random() * 0.5 - 0.25,
+    a: Math.random() * 0.55 + 0.25
+  }));
+
+  function drawSnow() {
+    if (!introScreen.hidden) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const f of flakes) {
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(235,249,255,${f.a})`;
+        ctx.fill();
+        f.y += f.s;
+        f.x += f.d + Math.sin(f.y * 0.015) * 0.25;
+        if (f.y > canvas.height + 6) { f.y = -6; f.x = Math.random() * canvas.width; }
+        if (f.x > canvas.width + 6) f.x = -6;
+        if (f.x < -6) f.x = canvas.width + 6;
+      }
+    }
+    requestAnimationFrame(drawSnow);
+  }
+
+  function playIntroScreen(autoDismiss = true) {
+    clearTimeout(autoCloseTimer);
+    showOnlyScreen('intro');
+    resize();
+    wrap.classList.remove('is-playing');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-playing');
+    if (autoDismiss) {
+      autoCloseTimer = setTimeout(closeIntroScreen, 3200);
+    }
+  }
+
+  function closeIntroScreen() {
+    clearTimeout(autoCloseTimer);
+    introScreen.hidden = true;
+    navigate(true);
+  }
+
+  wrap.addEventListener('click', () => playIntroScreen(false));
+  skipBtn?.addEventListener('click', closeIntroScreen);
+  $('replay')?.addEventListener('click', () => playIntroScreen(true));
+  $('replay-map')?.addEventListener('click', () => playIntroScreen(true));
+
+  drawSnow();
+  playIntroScreen(true);
+})();
+
+/* ==================== FROSTY FALLING SNOW ACROSS SITE ==================== */
+(function initFrostySnow() {
+  const canvas = $('snow-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let flakes = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const count = window.innerWidth < 640 ? 36 : 78;
+    flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 2.6 + 1.1,
+      vy: Math.random() * 0.85 + 0.35,
+      vx: (Math.random() - 0.5) * 0.4,
+      phase: Math.random() * Math.PI * 2,
+      icy: Math.random() > 0.45,
+      alpha: Math.random() * 0.45 + 0.35
+    }));
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const f of flakes) {
+      f.y += f.vy;
+      f.phase += 0.015;
+      f.x += f.vx + Math.sin(f.phase) * 0.28;
+      if (f.y > canvas.height + 6) { f.y = -6; f.x = Math.random() * canvas.width; }
+      if (f.x > canvas.width + 6) f.x = -6;
+      if (f.x < -6) f.x = canvas.width + 6;
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = f.icy
+        ? `rgba(175, 212, 238, ${f.alpha})`
+        : `rgba(255, 255, 255, ${Math.min(0.95, f.alpha + 0.18)})`;
+      ctx.shadowColor = 'rgba(155, 202, 235, 0.55)';
+      ctx.shadowBlur = 4;
+      ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(tick);
+})();
