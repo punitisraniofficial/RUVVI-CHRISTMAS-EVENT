@@ -1319,19 +1319,28 @@ function renderAdminRoles() {
     });
     siteRoleTd.append(sel);
     const actTd = document.createElement('td');
-    const btn = node('button', (inGuild && hasRole) ? 'Revoke Access' : 'Grant Access', 'btn');
-    btn.type = 'button';
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      await callAdminRpc('admin_update_role', {
-        p_target_discord_id: p.discord_id,
-        p_in_guild: !(inGuild && hasRole),
-        p_has_role: !(inGuild && hasRole),
-        p_site_role: sel.value
+    const isProtectedAdmin = p.discord_id === '636119948858753034' || p.discord_id === '1009750491170881617' || siteRole === 'admin';
+    if (isProtectedAdmin) {
+      actTd.append(node('span', 'Protected', 'muted'));
+    } else {
+      const btn = node('button', (inGuild && hasRole) ? 'Revoke Access' : 'Grant Access', 'btn');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        const dlg = $('locked-event-dialog');
+        if (dlg) {
+          $('locked-event-eyebrow').textContent = 'ROLE MANAGEMENT';
+          $('locked-event-title').textContent = 'Role Management';
+          $('locked-event-msg').textContent = 'Feature not live yet';
+          const linkEl = $('locked-discord-link');
+          if (linkEl) linkEl.hidden = true;
+          dlg.showModal();
+          $('close-locked-dialog')?.focus();
+        } else {
+          alert('Feature not live yet');
+        }
       });
-      await loadAdminDashboard();
-    });
-    actTd.append(btn);
+      actTd.append(btn);
+    }
     tr.append(node('td', p.discord_handle || '—'), node('td', p.discord_id || '—'), guildTd, roleTd, siteRoleTd, actTd);
     return tr;
   }));
@@ -1340,31 +1349,7 @@ function renderAdminRoles() {
 function renderAdminContent() {
   const box = $('admin-content-controls');
   if (!box) return;
-  const locks = adminCache.settings?.locks || { 'day-2': true, 'hunt-2': true, 'hunt-3': true, 'hunt-4': true, art: true, minecraft: true };
-  const items = [
-    ['day-2', 'Puzzle Day 2 (Admin Preview)'],
-    ['hunt-2', 'Hunt 02 · Ornament Workshop'],
-    ['hunt-3', 'Hunt 03 · Lookout Spire'],
-    ['hunt-4', 'Hunt 04 · Winter Vault'],
-    ['art', 'Christmas Art Contest'],
-    ['minecraft', 'Minecraft PvP']
-  ];
-  box.replaceChildren(...items.map(([key, label]) => {
-    const isLocked = Boolean(locks[key]);
-    const card = node('div', '', 'admin-content-card');
-    const info = document.createElement('div');
-    info.append(node('strong', label), node('small', isLocked ? 'Locked for members' : 'Unlocked for members', 'muted'));
-    const btn = node('button', isLocked ? 'Unlock' : 'Lock', isLocked ? 'btn primary' : 'btn');
-    btn.type = 'button';
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      const next = { ...locks, [key]: !isLocked };
-      await callAdminRpc('admin_update_setting', { p_key: 'locks', p_value: next });
-      await loadAdminDashboard();
-    });
-    card.append(info, btn);
-    return card;
-  }));
+  box.replaceChildren(node('p', 'Features coming soon...', 'muted'));
 }
 
 function renderAdminMcRegistrations() {
