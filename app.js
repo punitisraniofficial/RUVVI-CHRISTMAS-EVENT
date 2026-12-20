@@ -61,9 +61,9 @@ const rooms = [
     image: 'assets/hunt-clue-1.jpg',
     imageAlt: 'Find the hidden objects clue sheet'
   },
-  { id: 'workshop', title: 'Ornament Workshop', dateLabel: '21 Dec', prompt: 'Check the ornaments for something that does not match.', image: '' },
-  { id: 'spire', title: 'Lookout Spire', dateLabel: '22 Dec', prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
-  { id: 'vault', title: 'Winter Vault', dateLabel: '23 Dec', prompt: 'Use the hunt clues to open the final lock.', image: '' }
+  { id: 'workshop', title: 'Ornament Workshop', dateLabel: '21–22 Dec', prompt: 'Check the ornaments for something that does not match.', image: '' },
+  { id: 'spire', title: 'Lookout Spire', dateLabel: '23–24 Dec', prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
+  { id: 'vault', title: 'Winter Vault', dateLabel: '25 Dec', prompt: 'Use the hunt clues to open the final lock.', image: '' }
 ];
 
 const demoScores = [
@@ -182,7 +182,7 @@ function openChallenge(kind, item, b) {
   $('challenge-label').textContent = isMcq
     ? 'Advent clue sheet · Multiple Choice'
     : isSecret
-      ? 'Hunt 01 · 20–23 Dec'
+      ? 'Hunt 01 · 20–25 Dec'
       : kind === 'puzzles' ? 'Advent clue sheet · preview' : 'Hunt clue sheet · preview';
   $('challenge-title').textContent = item.title;
   $('challenge-prompt').textContent = item.prompt;
