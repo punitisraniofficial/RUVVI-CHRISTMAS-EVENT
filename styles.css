@@ -1014,19 +1014,22 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
+body:has(section[data-view="admin"]:not([hidden])) .shell {
+  width: min(1320px, calc(100% - 32px));
+}
 .admin-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
   gap: 20px;
-  align-items: start;
   margin-top: 14px;
 }
 .admin-main {
-  grid-column: 1;
+  flex: 1 1 0;
   min-width: 0;
 }
 .admin-right-nav {
-  grid-column: 2;
+  flex: 0 0 245px;
   position: sticky;
   top: 20px;
   background: var(--paper-2);
@@ -1109,10 +1112,10 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
 .admin-pill.ok { background: #e1f5e8; color: #1b6338; }
 .admin-pill.warn { background: #fbe8eb; color: var(--burgundy); }
 @media (max-width: 720px) {
-  .admin-shell { grid-template-columns: 1fr; }
-  .admin-main,
-  .admin-right-nav { grid-column: auto; }
+  .admin-shell { flex-direction: column; }
   .admin-right-nav {
+    flex: none;
+    width: 100%;
     order: -1;
     position: static;
     flex-direction: row;
