@@ -61,9 +61,9 @@ const rooms = [
     image: 'assets/hunt-clue-1.jpg',
     imageAlt: 'Find the hidden objects clue sheet'
   },
-  { id: 'workshop', title: 'Ornament Workshop', dateLabel: '21–22 Dec', prompt: 'Check the ornaments for something that does not match.', image: '' },
-  { id: 'spire', title: 'Lookout Spire', dateLabel: '23–24 Dec', prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
-  { id: 'vault', title: 'Winter Vault', dateLabel: '25 Dec', prompt: 'Use the hunt clues to open the final lock.', image: '' }
+  { id: 'workshop', title: 'Ornament Workshop', dateLabel: '21–22 Dec', locked: true, prompt: 'Check the ornaments for something that does not match.', image: '' },
+  { id: 'spire', title: 'Lookout Spire', dateLabel: '23–24 Dec', locked: true, prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
+  { id: 'vault', title: 'Winter Vault', dateLabel: '25 Dec', locked: true, prompt: 'Use the hunt clues to open the final lock.', image: '' }
 ];
 
 const demoScores = [
@@ -327,7 +327,7 @@ function renderRooms() {
   for (const [i, p] of rooms.entries()) {
     const done = state.rooms.includes(p.id);
     const wrong = !done && state.wrongRooms.includes(p.id);
-    const locked = i > 0 && !state.rooms.includes(rooms[i - 1].id);
+    const locked = Boolean(p.locked) || (i > 0 && !state.rooms.includes(rooms[i - 1].id));
     const b = node('button', '', 'room');
     b.type = 'button'; b.disabled = locked;
     b.dataset.state = done ? 'complete' : locked ? 'locked' : wrong ? 'wrong' : 'open';

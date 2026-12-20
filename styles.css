@@ -1051,3 +1051,32 @@ body:has(#ruvvi-intro-screen:not([hidden])) .shell {
 @media (max-width: 720px) {
   .admin-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Prominent Animated Result Pop-Up inside Challenge Modal */
+.answer-feedback[data-tone="ok"],
+.answer-feedback[data-tone="error"] {
+  padding: 14px 16px;
+  border-radius: 10px;
+  justify-content: center;
+  font-size: 1.02rem;
+  animation: fbCardIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.answer-feedback[data-tone="ok"] {
+  background: #e6f4ec;
+  border: 1.5px solid #2e7d52;
+  color: #194d32;
+}
+.answer-feedback[data-tone="error"] {
+  background: #fdf0f3;
+  border: 1.5px solid #c94a65;
+  color: #8e1a36;
+}
+.fb-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 1.15rem;
+}
+@keyframes fbCardIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
