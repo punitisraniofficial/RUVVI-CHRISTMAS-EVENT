@@ -77,7 +77,17 @@ const rooms = [
     image: 'assets/hunt-clue-1.jpg',
     imageAlt: 'Find the hidden objects clue sheet'
   },
-  { id: 'workshop', title: 'Ornament Workshop', dateLabel: '21–22 Dec', locked: true, prompt: 'Check the ornaments for something that does not match.', image: '' },
+  {
+    id: 'workshop',
+    title: 'Ornament Workshop',
+    dateLabel: '21–22 Dec',
+    locked: true,
+    adminPreview: true,
+    type: 'secret',
+    prompt: 'Find the missing letter in each row. Read your answers from top to bottom to reveal the clue.',
+    image: 'assets/hunt-clue-2.jpg',
+    imageAlt: 'Missing Letters #2 clue sheet'
+  },
   { id: 'spire', title: 'Lookout Spire', dateLabel: '23–24 Dec', locked: true, prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
   { id: 'vault', title: 'Winter Vault', dateLabel: '25 Dec', locked: true, prompt: 'Use the hunt clues to open the final lock.', image: '' }
 ];
@@ -344,7 +354,8 @@ function renderRooms() {
   for (const [i, p] of rooms.entries()) {
     const done = state.rooms.includes(p.id);
     const wrong = !done && state.wrongRooms.includes(p.id);
-    const locked = Boolean(p.locked) || (i > 0 && !state.rooms.includes(rooms[i - 1].id));
+    const isAdminUnlocked = Boolean(p.adminPreview && discordUser?.isAdmin);
+    const locked = !isAdminUnlocked && (Boolean(p.locked) || (i > 0 && !state.rooms.includes(rooms[i - 1].id)));
     const b = node('button', '', 'room');
     b.type = 'button'; b.disabled = locked;
     b.dataset.state = done ? 'complete' : locked ? 'locked' : wrong ? 'wrong' : 'open';
@@ -357,10 +368,13 @@ function renderRooms() {
   const banner = $('hunt-secret-banner');
   const wordEl = $('hunt-secret-word');
   if (banner && wordEl) {
-    const unlocked = state.rooms.includes('lounge');
+    const hasLounge = state.rooms.includes('lounge');
+    const hasWorkshop = state.rooms.includes('workshop');
+    const unlocked = hasLounge || hasWorkshop;
     banner.hidden = !unlocked;
-    if (unlocked && !wordEl.textContent) {
-      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || 'RUVVI';
+    if (unlocked) {
+      const derived = (hasLounge && hasWorkshop) ? 'RUVVI IS THE' : hasWorkshop ? 'IS THE' : 'RUVVI';
+      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || derived;
     }
   }
   for (const [i, path] of [...board.querySelectorAll('.trail')].entries()) {
@@ -392,7 +406,7 @@ $('answer-form').addEventListener('submit', async e => {
   try {
     let result;
     if (isMcq || isSecret) {
-      if (!isSecret && item.id === 'day-2' && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
+      if ((item.id === 'day-2' || item.id === 'workshop') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
         const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/submit_challenge_answer`, {
           method: 'POST',
           headers: {
@@ -406,10 +420,10 @@ $('answer-form').addEventListener('submit', async e => {
             p_session_id: discordUser?.sessionId || null,
             p_discord_id: discordUser?.discordId || '',
             p_handle: discordUser?.handle || 'Guest',
-            p_kind: 'puzzles',
+            p_kind: isSecret ? 'rooms' : 'puzzles',
             p_item_id: item.id,
             p_answer: answer,
-            p_remaining_seconds: 0,
+            p_remaining_seconds: isSecret ? huntSecondsLeft : 0,
             p_timed_out: false
           })
         });
