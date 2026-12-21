@@ -456,7 +456,14 @@
         <div class="puzzle-image-grid" id="puzzle-image-grid" aria-label="Puzzle picture pieces"></div>
       </div>
       <div class="fragment-case"><div class="fragment-strip" id="fragment-strip" aria-label="Collected fragments"></div></div>
-      <p class="muted spaced">Preview only. These are sample clues, and progress stays in this browser.</p>
+      <div class="surface leaderboard spaced">
+        <h3>Puzzle Leaderboard</h3>
+        <p class="muted">Live scores from Supabase: +100 pts per puzzle + 50 same-day bonus (separate from Treasure Hunt).</p>
+        <table class="spaced">
+          <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Pieces</th><th scope="col">Puzzle Score</th></tr></thead>
+          <tbody id="puzzle-leaderboard"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="panel" data-view="hunt" aria-labelledby="hunt-title" hidden>
@@ -944,6 +951,6 @@
   </a>
 </nav>
 
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>

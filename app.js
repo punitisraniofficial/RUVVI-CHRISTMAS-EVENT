@@ -514,12 +514,13 @@ $('answer-form').addEventListener('submit', async e => {
     }
     $('answer-form').hidden = true;
     const ptsText = result.pointsEarned ? ` (+${result.pointsEarned} pts)` : '';
+    const puzzlePtsText = result.puzzlePointsEarned
+      ? ` (+${result.puzzlePointsEarned} pts${result.sameDayBonus ? ' · Same-day bonus!' : ''})`
+      : '';
     feedback(
       (isSecret || kind === 'rooms')
         ? `Correct Answer!${ptsText}`
-        : isMcq
-          ? 'Congratulations, your answer is correct!'
-          : 'Congratulations, your answer is correct!',
+        : `Congratulations, your answer is correct!${puzzlePtsText}`,
       'ok'
     );
     $('close-clue').focus();
@@ -963,6 +964,57 @@ async function syncLiveLeaderboard() {
           node('td', String(rank)),
           node('td', e.name),
           node('td', `${e.huntsCleared ?? 0} / ${rooms.length}`),
+          node('td', `${e.score} pts`)
+        );
+        return row;
+      }));
+    } else {
+      renderEmpty();
+    }
+  } catch {
+    renderEmpty();
+  }
+  syncPuzzleLeaderboard();
+}
+
+async function syncPuzzleLeaderboard() {
+  const tbody = $('puzzle-leaderboard');
+  if (!tbody) return;
+  const renderEmpty = () => {
+    const row = node('tr', '', '');
+    const td = node('td', 'No puzzle scores yet — be the first to solve a puzzle!', 'muted');
+    td.colSpan = 4;
+    row.append(td);
+    tbody.replaceChildren(row);
+  };
+  if (!CONFIG.supabaseUrl || !CONFIG.supabasePublishableKey) { renderEmpty(); return; }
+  try {
+    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/get_puzzle_leaderboard`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: CONFIG.supabasePublishableKey,
+        'Content-Profile': 'fiesta',
+        'Accept-Profile': 'fiesta'
+      },
+      body: '{}'
+    });
+    if (!res.ok) { renderEmpty(); return; }
+    const data = await res.json();
+    const visibleScores = Array.isArray(data?.scores)
+      ? data.scores.filter(e => String(e?.name || '').replace(/^@/, '').trim().toLowerCase() !== 'ken kaneki')
+      : [];
+    if (visibleScores.length > 0) {
+      let rank = 0, last = -1;
+      tbody.replaceChildren(...visibleScores.map((e, i) => {
+        if (e.score !== last) rank = i + 1;
+        last = e.score;
+        const row = node('tr', '', '');
+        if (discordUser?.handle && e.name === discordUser.handle) row.className = 'player-score';
+        row.append(
+          node('td', String(rank)),
+          node('td', e.name),
+          node('td', `${e.piecesCollected ?? 0} / ${puzzles.length}`),
           node('td', `${e.score} pts`)
         );
         return row;
