@@ -6,6 +6,31 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
+const APP_VERSION = 61;
+try {
+  const prevVer = localStorage.getItem('wbe-app-version');
+  if (prevVer !== String(APP_VERSION)) {
+    localStorage.removeItem('winter-burrow-ui-v2');
+    sessionStorage.removeItem('wbe-unlocked-word');
+    localStorage.setItem('wbe-app-version', String(APP_VERSION));
+  }
+} catch {}
+
+async function checkForNewBuild() {
+  try {
+    const res = await fetch(`./version.json?_=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const serverVer = Number(data?.version || 0);
+    if (serverVer > APP_VERSION && sessionStorage.getItem('wbe-reloaded-ver') !== String(serverVer)) {
+      sessionStorage.setItem('wbe-reloaded-ver', String(serverVer));
+      window.location.replace(`${window.location.pathname}?v=${serverVer}${window.location.hash}`);
+    }
+  } catch {}
+}
+checkForNewBuild();
+setInterval(() => { if (document.visibilityState === 'visible') checkForNewBuild(); }, 60000);
+
 const CONFIG = {
   minecraftFormUrl: '',
   artTicketUrl: '',
@@ -1136,20 +1161,7 @@ $('discord-auth-form')?.addEventListener('submit', e => {
   }
 });
 
-const LOCKED_HALLS = {
-  art: {
-    eyebrow: '03 / ORNAMENT JUNCTION · LOCKED',
-    title: 'Christmas Art Contest',
-    message: 'Oops! The competition will begin soon. Please check Discord for announcements!',
-    adminPreview: true
-  },
-  minecraft: {
-    eyebrow: '04 / BLOCKWOOD TERMINAL · LOCKED',
-    title: 'Minecraft PvP',
-    message: 'Oops! Registration will begin soon. Please check Discord for announcements!',
-    adminPreview: true
-  }
-};
+const LOCKED_HALLS = {};
 
 function isHallLocked(key) {
   return Boolean(key && Object.hasOwn(LOCKED_HALLS, key) && !(LOCKED_HALLS[key].adminPreview && discordUser?.isAdmin));
