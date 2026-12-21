@@ -938,16 +938,21 @@ async function syncLiveLeaderboard() {
     row.append(td);
     tbody.replaceChildren(row);
   };
-  if (!CONFIG.discordVerifyEndpoint) { renderEmpty(); return; }
+  if (!CONFIG.supabaseUrl && !CONFIG.discordVerifyEndpoint) { renderEmpty(); return; }
   try {
-    const res = await fetch(CONFIG.discordVerifyEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {})
-      },
-      body: JSON.stringify({ action: 'leaderboard' })
-    });
+    const useRpc = Boolean(CONFIG.supabaseUrl && CONFIG.supabasePublishableKey);
+    const res = await fetch(
+      useRpc ? `${CONFIG.supabaseUrl}/rest/v1/rpc/get_hunt_leaderboard` : CONFIG.discordVerifyEndpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(CONFIG.supabasePublishableKey ? { apikey: CONFIG.supabasePublishableKey } : {}),
+          ...(useRpc ? { 'Content-Profile': 'fiesta', 'Accept-Profile': 'fiesta' } : {})
+        },
+        body: JSON.stringify(useRpc ? {} : { action: 'leaderboard' })
+      }
+    );
     if (!res.ok) { renderEmpty(); return; }
     const data = await res.json();
     const visibleScores = Array.isArray(data?.scores)
@@ -1241,8 +1246,16 @@ async function loadAdminDashboard() {
       return tr;
     });
 
-    $('admin-passengers').replaceChildren(...makeRows(data.passengers || [], [
-      r => r.discord_handle, r => r.discord_id, r => r.pieces_collected ?? 0, r => r.total_score ?? 0, r => fmt(r.last_seen_at)
+    const passengerRows = Array.isArray(ext?.winners) && ext.winners.length ? ext.winners : (data.passengers || []);
+    $('admin-passengers').replaceChildren(...makeRows(passengerRows, [
+      r => r.discord_handle,
+      r => r.discord_id,
+      r => r.site_role || 'member',
+      r => r.pieces_collected ?? 0,
+      r => r.puzzle_score ?? 0,
+      r => r.hunt_score ?? 0,
+      r => r.total_score ?? 0,
+      r => fmt(r.last_seen_at)
     ]));
     $('admin-submissions').replaceChildren(...makeRows(allSubmissions, [
       r => r.discord_id, r => r.discord_handle, r => r.puzzle_id, r => r.selected_answer, r => r.is_correct ? '✓ Correct' : '✕ Wrong', r => fmt(r.created_at)
@@ -1323,7 +1336,7 @@ function renderDetailedWinners() {
   if (!rows.length) {
     const tr = document.createElement('tr');
     const td = node('td', 'No winners or submissions match the current filters.', 'muted');
-    td.colSpan = 9;
+    td.colSpan = 11;
     tr.append(td);
     tbody.replaceChildren(tr);
     return;
@@ -1340,7 +1353,9 @@ function renderDetailedWinners() {
       `#${idx + 1}`,
       r.discord_handle || '—',
       r.discord_id || '—',
+      r.site_role || 'member',
       String(r.pieces_collected ?? 0),
+      String(r.puzzle_score ?? 0),
       String(r.hunt_score ?? 0),
       String(r.total_score ?? 0),
       puzzlesList,
