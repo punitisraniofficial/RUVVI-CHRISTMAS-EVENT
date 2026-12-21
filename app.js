@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 61;
+const APP_VERSION = 62;
 try {
   const prevVer = localStorage.getItem('wbe-app-version');
   if (prevVer !== String(APP_VERSION)) {
@@ -570,6 +570,58 @@ function link(url, text) {
   return a;
 }
 
+const MC_DISCORD_URL = 'https://discord.gg/GbHfXCt3h';
+
+function renderMcRegistrationSuccess(mount, ign, edition) {
+  if (!mount) return;
+  mount.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'mc-registered-card';
+  wrap.style.cssText = 'display:grid;gap:12px;justify-items:start;';
+  const head = document.createElement('div');
+  head.style.cssText = 'display:flex;align-items:center;gap:12px;';
+  const tick = node('span', '✓', 'fb-icon ok');
+  tick.setAttribute('aria-hidden', 'true');
+  tick.style.cssText = 'width:38px;height:38px;font-size:1.25rem;';
+  const title = document.createElement('h3');
+  title.textContent = 'Your registration was successful!';
+  head.append(tick, title);
+
+  const sub = node('p', 'Check our Discord for further updates.', 'muted');
+  const meta = ign ? node('span', `Registered IGN: ${ign}${edition ? ` · ${edition}` : ''}`, 'badge') : null;
+  const btn = node('a', 'View Discord', 'btn primary');
+  btn.href = MC_DISCORD_URL;
+  btn.target = '_blank';
+  btn.rel = 'noopener noreferrer';
+
+  wrap.append(head, sub);
+  if (meta) wrap.append(meta);
+  wrap.append(btn);
+  mount.append(wrap);
+}
+
+async function syncMcRegistrationState() {
+  const mount = $('minecraft-form');
+  if (!mount || !discordUser?.discordId || !CONFIG.supabaseUrl || !CONFIG.supabasePublishableKey) return;
+  try {
+    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/get_mc_registration`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: CONFIG.supabasePublishableKey,
+        'Content-Profile': 'fiesta',
+        'Accept-Profile': 'fiesta'
+      },
+      body: JSON.stringify({ p_discord_id: String(discordUser.discordId) })
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.registered) {
+      renderMcRegistrationSuccess(mount, data.minecraftIgn, data.edition);
+    }
+  } catch {}
+}
+
 function setupForms() {
   let form;
   try {
@@ -631,8 +683,7 @@ function setupForms() {
           })
         });
         if (!res.ok) throw new Error('Registration failed');
-        if (status) status.textContent = '✓ Registered! Synced to Master Dashboard.';
-        $('mc-reg-form')?.reset();
+        renderMcRegistrationSuccess(mount, ign, edition);
         broadcastRealtimeSync('progress_updated');
         if (discordUser?.isAdmin) loadAdminDashboard();
       } catch {
@@ -644,6 +695,7 @@ function setupForms() {
   }
   const artBtn = $('art-discord-btn');
   if (artBtn && CONFIG.discordInviteUrl) artBtn.href = CONFIG.discordInviteUrl;
+  syncMcRegistrationState();
 }
 
 /* ==================== ROUTE MAP, LIVE TRAIN TRACKER & RIDE TRANSITIONS ==================== */
