@@ -1533,6 +1533,7 @@ function applyServerProgress(prog) {
   if (prog.puzzleAttempts && typeof prog.puzzleAttempts === 'object') {
     state.puzzleAttempts = prog.puzzleAttempts;
   }
+  const word = prog.unlockedWord || (state.rooms.includes('lounge') ? 'RUVVI' : null);
   if (word) {
     try { sessionStorage.setItem('wbe-unlocked-word', word); } catch {}
     const wordEl = $('hunt-secret-word');
