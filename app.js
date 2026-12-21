@@ -35,8 +35,7 @@ const puzzles = [
   {
     id: 'day-2',
     day: 21,
-    locked: true,
-    adminPreview: true,
+    locked: false,
     title: 'Day 2',
     type: 'mcq',
     prompt: 'Who inspired Ruvvi to become a VTuber?',
@@ -81,8 +80,7 @@ const rooms = [
     id: 'workshop',
     title: 'Ornament Workshop',
     dateLabel: '21–22 Dec',
-    locked: true,
-    adminPreview: true,
+    locked: false,
     type: 'secret',
     prompt: 'Find the missing letter in each row. Read your answers from top to bottom to reveal the clue.',
     image: 'assets/hunt-clue-2.jpg',
@@ -209,7 +207,7 @@ function openChallenge(kind, item, b) {
   $('challenge-label').textContent = isMcq
     ? 'Advent clue sheet · Multiple Choice'
     : isSecret
-      ? 'Hunt 01 · 20–25 Dec'
+      ? (item.id === 'workshop' ? 'Hunt 02 · 21–22 Dec' : 'Hunt 01 · 20–25 Dec')
       : kind === 'puzzles' ? 'Advent clue sheet · preview' : 'Hunt clue sheet · preview';
   $('challenge-title').textContent = item.title;
   $('challenge-prompt').textContent = item.prompt;
