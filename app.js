@@ -51,7 +51,7 @@ const puzzles = [
     return {
       id: 'day-' + (i + 1),
       day: i + 20,
-      locked: false,
+      locked: true,
       title: 'Day ' + (i + 1),
       prompt: [
         'Count the decorations in the clue picture.',
