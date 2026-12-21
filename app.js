@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -74,8 +74,22 @@ const puzzles = [
     image: '',
     code: 'Fragment 2'
   },
-  ...Array.from({ length: 4 }, (_, idx) => {
-    const i = idx + 2;
+  {
+    id: 'day-3',
+    day: 22,
+    locked: true,
+    adminPreview: true,
+    title: 'Day 3',
+    type: 'mcq',
+    prompt: "What is Ruvvi's favorite anime?",
+    options: ['Demon Slayer', 'Haikyuu', 'Jujutsu Kaisen', 'Attack on Titan'],
+    embedUrl: 'https://www.youtube.com/embed/og340e6hg5I?si=21dGnyqRgGiHvQpw',
+    liveUrl: 'https://www.youtube.com/live/og340e6hg5I',
+    image: '',
+    code: 'Fragment 3'
+  },
+  ...Array.from({ length: 3 }, (_, idx) => {
+    const i = idx + 3;
     return {
       id: 'day-' + (i + 1),
       day: i + 20,
