@@ -957,14 +957,11 @@ async function syncLiveLeaderboard() {
       ? data.scores.filter(e => String(e?.name || '').replace(/^@/, '').trim().toLowerCase() !== 'ken kaneki')
       : [];
     if (visibleScores.length > 0) {
-      let rank = 0, last = -1;
       tbody.replaceChildren(...visibleScores.map((e, i) => {
-        if (e.score !== last) rank = i + 1;
-        last = e.score;
         const row = node('tr', '', '');
         if (discordUser?.handle && e.name === discordUser.handle) row.className = 'player-score';
         row.append(
-          node('td', String(rank)),
+          node('td', String(i + 1)),
           node('td', e.name),
           node('td', `${e.huntsCleared ?? 0} / ${rooms.length}`),
           node('td', `${e.score} pts`)
@@ -1008,14 +1005,11 @@ async function syncPuzzleLeaderboard() {
       ? data.scores.filter(e => String(e?.name || '').replace(/^@/, '').trim().toLowerCase() !== 'ken kaneki')
       : [];
     if (visibleScores.length > 0) {
-      let rank = 0, last = -1;
       tbody.replaceChildren(...visibleScores.map((e, i) => {
-        if (e.score !== last) rank = i + 1;
-        last = e.score;
         const row = node('tr', '', '');
         if (discordUser?.handle && e.name === discordUser.handle) row.className = 'player-score';
         row.append(
-          node('td', String(rank)),
+          node('td', String(i + 1)),
           node('td', e.name),
           node('td', `${e.piecesCollected ?? 0} / ${puzzles.length}`),
           node('td', `${e.score} pts`)
