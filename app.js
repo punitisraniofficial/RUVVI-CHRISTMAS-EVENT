@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -129,7 +129,17 @@ const rooms = [
     image: 'assets/hunt-clue-2.jpg',
     imageAlt: 'Missing Letters #2 clue sheet'
   },
-  { id: 'spire', title: 'Lookout Spire', dateLabel: '23–24 Dec', locked: true, prompt: 'Inspect the snowy parapet for a hidden symbol.', image: '' },
+  {
+    id: 'spire',
+    title: 'Lookout Spire',
+    dateLabel: '23–24 Dec',
+    locked: true,
+    adminPreview: true,
+    type: 'secret',
+    prompt: 'One special word is hidden within the grid. Can you find it?',
+    image: 'assets/hunt-clue-3.jpg',
+    imageAlt: 'The Christmas Word Hunt clue sheet'
+  },
   { id: 'vault', title: 'Winter Vault', dateLabel: '25 Dec', locked: true, prompt: 'Use the hunt clues to open the final lock.', image: '' }
 ];
 
@@ -250,7 +260,7 @@ function openChallenge(kind, item, b) {
   $('challenge-label').textContent = isMcq
     ? 'Advent clue sheet · Multiple Choice'
     : isSecret
-      ? (item.id === 'workshop' ? 'Hunt 02 · 21–22 Dec' : 'Hunt 01 · 20–25 Dec')
+      ? (item.id === 'spire' ? 'Hunt 03 · 23–24 Dec' : item.id === 'workshop' ? 'Hunt 02 · 21–22 Dec' : 'Hunt 01 · 20–25 Dec')
       : kind === 'puzzles' ? 'Advent clue sheet · preview' : 'Hunt clue sheet · preview';
   $('challenge-title').textContent = item.title;
   $('challenge-prompt').textContent = item.prompt;
@@ -415,13 +425,14 @@ function renderRooms() {
   const banner = $('hunt-secret-banner');
   const wordEl = $('hunt-secret-word');
   if (banner && wordEl) {
-    const hasLounge = state.rooms.includes('lounge');
-    const hasWorkshop = state.rooms.includes('workshop');
-    const unlocked = hasLounge || hasWorkshop;
+    const words = [];
+    if (state.rooms.includes('lounge')) words.push('RUVVI');
+    if (state.rooms.includes('workshop')) words.push('IS THE');
+    if (state.rooms.includes('spire')) words.push('CHRISTMAS');
+    const unlocked = words.length > 0;
     banner.hidden = !unlocked;
     if (unlocked) {
-      const derived = (hasLounge && hasWorkshop) ? 'RUVVI IS THE' : hasWorkshop ? 'IS THE' : 'RUVVI';
-      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || derived;
+      wordEl.textContent = sessionStorage.getItem('wbe-unlocked-word') || words.join(' ');
     }
   }
   for (const [i, path] of [...board.querySelectorAll('.trail')].entries()) {
@@ -453,7 +464,7 @@ $('answer-form').addEventListener('submit', async e => {
   try {
     let result;
     if (isMcq || isSecret) {
-      if ((kind === 'puzzles' || item.id === 'workshop') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
+      if ((kind === 'puzzles' || item.id === 'workshop' || item.id === 'spire') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
         const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/submit_challenge_answer`, {
           method: 'POST',
           headers: {
