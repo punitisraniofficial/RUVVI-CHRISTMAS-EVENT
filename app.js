@@ -114,10 +114,11 @@ function readProgress() {
       puzzles: Array.isArray(v?.puzzles) ? v.puzzles : [],
       wrongPuzzles: Array.isArray(v?.wrongPuzzles) ? v.wrongPuzzles : [],
       rooms: Array.isArray(v?.rooms) ? v.rooms : [],
-      wrongRooms: Array.isArray(v?.wrongRooms) ? v.wrongRooms : []
+      wrongRooms: Array.isArray(v?.wrongRooms) ? v.wrongRooms : [],
+      puzzleAttempts: (v?.puzzleAttempts && typeof v.puzzleAttempts === 'object') ? v.puzzleAttempts : {}
     };
   } catch {
-    return { puzzles: [], wrongPuzzles: [], rooms: [], wrongRooms: [] };
+    return { puzzles: [], wrongPuzzles: [], rooms: [], wrongRooms: [], puzzleAttempts: {} };
   }
 }
 const state = readProgress();
@@ -234,7 +235,10 @@ function openChallenge(kind, item, b) {
   }
 
   const done = state[kind].includes(item.id);
-  $('answer-form').hidden = done;
+  const puzzleUsed = kind === 'puzzles' ? Number(state.puzzleAttempts?.[item.id] || 0) : 0;
+  const puzzleLeft = Math.max(0, 2 - puzzleUsed);
+  const limitHit = kind === 'puzzles' && !done && puzzleLeft <= 0;
+  $('answer-form').hidden = done || limitHit;
   $('text-answer-fields').hidden = isMcq;
   const timerBar = $('hunt-timer-bar');
   if (kind === 'rooms' && !done) {
@@ -274,12 +278,14 @@ function openChallenge(kind, item, b) {
   feedback(
     done
       ? 'Already completed in this browser.'
-      : isMcq
-        ? `Select the correct answer to unlock ${item.code}.`
-        : isSecret
-          ? 'Solve the clue image and enter the secret word.'
-          : 'No official answers are checked in this demo.',
-    done ? 'ok' : ''
+      : limitHit
+        ? 'No attempts left (2/2 attempts used).'
+        : isMcq
+          ? `Select the correct answer to unlock ${item.code}. (${puzzleLeft} ${puzzleLeft === 1 ? 'attempt' : 'attempts'} left)`
+          : isSecret
+            ? 'Solve the clue image and enter the secret word.'
+            : 'No official answers are checked in this demo.',
+    done ? 'ok' : limitHit ? 'error' : ''
   );
   $('challenge').showModal();
 }
@@ -406,7 +412,7 @@ $('answer-form').addEventListener('submit', async e => {
   try {
     let result;
     if (isMcq || isSecret) {
-      if ((item.id === 'day-2' || item.id === 'workshop') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
+      if ((kind === 'puzzles' || item.id === 'workshop') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
         const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/submit_challenge_answer`, {
           method: 'POST',
           headers: {
@@ -457,17 +463,36 @@ $('answer-form').addEventListener('submit', async e => {
 
     if (ticket !== episode) return;
     if (kind === 'rooms') stopHuntTimer();
+    if (kind === 'puzzles' && !isMcq && !result.alreadySolved) {
+      // fallback count if demo adapter
+    }
+    if (kind === 'puzzles' && typeof result.attemptsUsed === 'number') {
+      state.puzzleAttempts = state.puzzleAttempts || {};
+      state.puzzleAttempts[item.id] = result.attemptsUsed;
+    } else if (kind === 'puzzles' && isMcq) {
+      state.puzzleAttempts = state.puzzleAttempts || {};
+      state.puzzleAttempts[item.id] = Number(state.puzzleAttempts[item.id] || 0) + 1;
+    }
     if (!result.accepted) {
+      const leftNow = kind === 'puzzles'
+        ? (typeof result.attemptsLeft === 'number' ? result.attemptsLeft : Math.max(0, 2 - Number(state.puzzleAttempts?.[item.id] || 0)))
+        : null;
       if (kind === 'puzzles' && !state.wrongPuzzles.includes(item.id)) {
         state.wrongPuzzles.push(item.id);
-        writeProgress();
-        renderPuzzles();
       } else if (kind === 'rooms' && !state.wrongRooms.includes(item.id)) {
         state.wrongRooms.push(item.id);
-        writeProgress();
-        renderRooms();
       }
-      feedback((isMcq || isSecret || kind === 'rooms') ? 'Wrong Answer!' : 'Wrong answer! This is the demo retry state.', 'error');
+      writeProgress();
+      renderPuzzles();
+      renderRooms();
+      if (kind === 'puzzles' && (result.limitReached || leftNow <= 0)) {
+        $('answer-form').hidden = true;
+        feedback('Wrong Answer! No attempts left (2/2 used).', 'error');
+        $('close-clue').focus();
+        return;
+      }
+      const remNote = kind === 'puzzles' ? ` (${leftNow} ${leftNow === 1 ? 'attempt' : 'attempts'} left)` : '';
+      feedback(((isMcq || isSecret || kind === 'rooms') ? 'Wrong Answer!' : 'Wrong answer! This is the demo retry state.') + remNote, 'error');
       if (!isMcq) $('answer').select();
       return;
     }
@@ -1505,7 +1530,9 @@ function applyServerProgress(prog) {
   if (Array.isArray(prog.wrongRooms)) {
     state.wrongRooms = [...new Set(prog.wrongRooms)].filter(id => !state.rooms.includes(id));
   }
-  const word = prog.unlockedWord || (state.rooms.includes('lounge') ? 'RUVVI' : null);
+  if (prog.puzzleAttempts && typeof prog.puzzleAttempts === 'object') {
+    state.puzzleAttempts = prog.puzzleAttempts;
+  }
   if (word) {
     try { sessionStorage.setItem('wbe-unlocked-word', word); } catch {}
     const wordEl = $('hunt-secret-word');
