@@ -6,7 +6,10 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 62;
+const APP_VERSION = 63;
+if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
+  history.replaceState(null, '', window.location.pathname + window.location.hash);
+}
 try {
   const prevVer = localStorage.getItem('wbe-app-version');
   if (prevVer !== String(APP_VERSION)) {
@@ -24,7 +27,8 @@ async function checkForNewBuild() {
     const serverVer = Number(data?.version || 0);
     if (serverVer > APP_VERSION && sessionStorage.getItem('wbe-reloaded-ver') !== String(serverVer)) {
       sessionStorage.setItem('wbe-reloaded-ver', String(serverVer));
-      window.location.replace(`${window.location.pathname}?v=${serverVer}${window.location.hash}`);
+      await fetch(window.location.pathname, { cache: 'reload' }).catch(() => {});
+      window.location.reload();
     }
   } catch {}
 }
