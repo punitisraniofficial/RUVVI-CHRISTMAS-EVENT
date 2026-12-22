@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -77,8 +77,7 @@ const puzzles = [
   {
     id: 'day-3',
     day: 22,
-    locked: true,
-    adminPreview: true,
+    locked: false,
     title: 'Day 3',
     type: 'mcq',
     prompt: "What is Ruvvi's favorite anime?",
@@ -133,8 +132,7 @@ const rooms = [
     id: 'spire',
     title: 'Lookout Spire',
     dateLabel: '23–24 Dec',
-    locked: true,
-    adminPreview: true,
+    locked: false,
     type: 'secret',
     prompt: 'One special word is hidden within the grid. Can you find it?',
     image: 'assets/hunt-clue-3.jpg',
