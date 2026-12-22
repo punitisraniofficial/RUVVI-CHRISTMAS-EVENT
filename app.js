@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -87,8 +87,22 @@ const puzzles = [
     image: '',
     code: 'Fragment 3'
   },
-  ...Array.from({ length: 3 }, (_, idx) => {
-    const i = idx + 3;
+  {
+    id: 'day-4',
+    day: 23,
+    locked: true,
+    adminPreview: true,
+    title: 'Day 4',
+    type: 'mcq',
+    prompt: 'Which song cover did she want to make?',
+    options: ['Idol', 'Stay With Me', 'Racing Into the Night', 'Gurenge'],
+    embedUrl: 'https://www.youtube.com/embed/wpnCGHaHIdI?si=2ks2mglJMlnGfB3a',
+    liveUrl: 'https://www.youtube.com/live/wpnCGHaHIdI?si=2ks2mglJMlnGfB3a',
+    image: '',
+    code: 'Fragment 4'
+  },
+  ...Array.from({ length: 2 }, (_, idx) => {
+    const i = idx + 4;
     return {
       id: 'day-' + (i + 1),
       day: i + 20,
