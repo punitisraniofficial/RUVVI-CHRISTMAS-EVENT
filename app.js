@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 67;
+const APP_VERSION = 68;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -90,8 +90,7 @@ const puzzles = [
   {
     id: 'day-4',
     day: 23,
-    locked: true,
-    adminPreview: true,
+    locked: false,
     title: 'Day 4',
     type: 'mcq',
     prompt: 'Which song cover did she want to make?',
