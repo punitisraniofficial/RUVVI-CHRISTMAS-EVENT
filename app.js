@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -100,8 +100,21 @@ const puzzles = [
     image: '',
     code: 'Fragment 4'
   },
-  ...Array.from({ length: 2 }, (_, idx) => {
-    const i = idx + 4;
+  {
+    id: 'day-5',
+    day: 24,
+    locked: false,
+    title: 'Day 5',
+    type: 'mcq',
+    prompt: 'What type of content is Ruvvi planning to stream on YouTube?',
+    options: ['Vlogging', 'Music', 'Art', 'Travel'],
+    embedUrl: 'https://www.youtube.com/embed/hlWCc6l-tbk?si=5QAOmpvbRvneYwNX',
+    liveUrl: 'https://www.youtube.com/live/hlWCc6l-tbk?si=5QAOmpvbRvneYwNX',
+    image: '',
+    code: 'Fragment 5'
+  },
+  ...Array.from({ length: 1 }, (_, idx) => {
+    const i = idx + 5;
     return {
       id: 'day-' + (i + 1),
       day: i + 20,
