@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -158,7 +158,16 @@ const rooms = [
     image: 'assets/hunt-clue-3.jpg',
     imageAlt: 'The Christmas Word Hunt clue sheet'
   },
-  { id: 'vault', title: 'Winter Vault', dateLabel: '25 Dec', locked: true, prompt: 'Use the hunt clues to open the final lock.', image: '' }
+  {
+    id: 'vault',
+    title: 'Winter Vault',
+    dateLabel: '25 Dec',
+    locked: false,
+    type: 'secret',
+    prompt: "Solve Ruvvi's Christmas Crossword and read the highlighted yellow column from top to bottom to unlock the final word.",
+    image: 'assets/hunt-clue-4.jpg',
+    imageAlt: "Ruvvi's Christmas Crossword clue sheet"
+  }
 ];
 
 const demoScores = [
@@ -278,7 +287,7 @@ function openChallenge(kind, item, b) {
   $('challenge-label').textContent = isMcq
     ? 'Advent clue sheet · Multiple Choice'
     : isSecret
-      ? (item.id === 'spire' ? 'Hunt 03 · 23–24 Dec' : item.id === 'workshop' ? 'Hunt 02 · 21–22 Dec' : 'Hunt 01 · 20–25 Dec')
+      ? (item.id === 'vault' ? 'Hunt 04 · 25 Dec' : item.id === 'spire' ? 'Hunt 03 · 23–24 Dec' : item.id === 'workshop' ? 'Hunt 02 · 21–22 Dec' : 'Hunt 01 · 20–25 Dec')
       : kind === 'puzzles' ? 'Advent clue sheet · preview' : 'Hunt clue sheet · preview';
   $('challenge-title').textContent = item.title;
   $('challenge-prompt').textContent = item.prompt;
@@ -447,6 +456,7 @@ function renderRooms() {
     if (state.rooms.includes('lounge')) words.push('RUVVI');
     if (state.rooms.includes('workshop')) words.push('IS THE');
     if (state.rooms.includes('spire')) words.push('CHRISTMAS');
+    if (state.rooms.includes('vault')) words.push('BUNNY');
     const unlocked = words.length > 0;
     banner.hidden = !unlocked;
     if (unlocked) {
@@ -482,7 +492,7 @@ $('answer-form').addEventListener('submit', async e => {
   try {
     let result;
     if (isMcq || isSecret) {
-      if ((kind === 'puzzles' || item.id === 'workshop' || item.id === 'spire') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
+      if ((kind === 'puzzles' || item.id === 'workshop' || item.id === 'spire' || item.id === 'vault') && CONFIG.supabaseUrl && CONFIG.supabasePublishableKey) {
         const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/submit_challenge_answer`, {
           method: 'POST',
           headers: {
