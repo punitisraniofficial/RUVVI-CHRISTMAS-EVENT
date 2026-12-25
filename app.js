@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -121,6 +121,8 @@ const puzzles = [
     type: 'mcq',
     prompt: 'What type of game does Ruvvi want to make?',
     options: ['Battle Royale', 'Metroidvania', 'Visual Novel', 'Farming Simulator'],
+    embedUrl: 'https://www.youtube.com/embed/RfSBVhh5J98?si=FzEkXAncynqKW5SU',
+    liveUrl: 'https://www.youtube.com/live/RfSBVhh5J98?si=FzEkXAncynqKW5SU',
     image: '',
     code: 'Fragment 6'
   }
