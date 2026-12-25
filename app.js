@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 72;
+const APP_VERSION = 73;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -165,7 +165,7 @@ const rooms = [
     locked: false,
     type: 'secret',
     prompt: "Solve Ruvvi's Christmas Crossword and read the highlighted yellow column from top to bottom to unlock the final word.",
-    image: 'assets/hunt-clue-4.jpg',
+    image: 'assets/hunt-clue-4.jpg?v=73',
     imageAlt: "Ruvvi's Christmas Crossword clue sheet"
   }
 ];
