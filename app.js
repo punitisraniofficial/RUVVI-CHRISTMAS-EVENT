@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -113,25 +113,17 @@ const puzzles = [
     image: '',
     code: 'Fragment 5'
   },
-  ...Array.from({ length: 1 }, (_, idx) => {
-    const i = idx + 5;
-    return {
-      id: 'day-' + (i + 1),
-      day: i + 20,
-      locked: true,
-      title: 'Day ' + (i + 1),
-      prompt: [
-        'Count the decorations in the clue picture.',
-        'Look for a letter tucked in the illustration.',
-        'Find a repeating symbol.',
-        'Identify the odd one out.',
-        'Put the fragments in order.',
-        'Bring your fragments together and solve the final riddle.'
-      ][i],
-      image: '',
-      code: 'Fragment ' + (i + 1)
-    };
-  })
+  {
+    id: 'day-6',
+    day: 25,
+    locked: false,
+    title: 'Day 6',
+    type: 'mcq',
+    prompt: 'What type of game does Ruvvi want to make?',
+    options: ['Battle Royale', 'Metroidvania', 'Visual Novel', 'Farming Simulator'],
+    image: '',
+    code: 'Fragment 6'
+  }
 ];
 
 const rooms = [
