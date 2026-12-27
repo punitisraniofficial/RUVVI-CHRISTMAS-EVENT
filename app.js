@@ -6,7 +6,7 @@
    released challenges, load the player's progress and submit an answer; all unlocking,
    solution comparison and scoring must run on the server.
 */
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 if (window.location.search && /^\?v=\d+$/.test(window.location.search)) {
   history.replaceState(null, '', window.location.pathname + window.location.hash);
 }
@@ -1270,7 +1270,28 @@ $('discord-auth-form')?.addEventListener('submit', e => {
   }
 });
 
-const LOCKED_HALLS = {};
+const LOCKED_HALLS = {
+  puzzles: {
+    eyebrow: '01 / ADVENT HALL · SUBMISSIONS CLOSED',
+    title: 'Ruvvi’s Puzzles',
+    message: 'Submissions have already completed. Join Discord for results!'
+  },
+  hunt: {
+    eyebrow: '02 / LOOKOUT SPIRE STATION · SUBMISSIONS CLOSED',
+    title: 'Christmas Treasure Hunt',
+    message: 'Submissions have already completed. Join Discord for results!'
+  },
+  art: {
+    eyebrow: '03 / ORNAMENT JUNCTION · SUBMISSIONS CLOSED',
+    title: 'Christmas Art Contest',
+    message: 'Submissions have already completed. Join Discord for results!'
+  },
+  minecraft: {
+    eyebrow: '04 / BLOCKWOOD TERMINAL · SUBMISSIONS CLOSED',
+    title: 'Minecraft PvP',
+    message: 'Submissions have already completed. Join Discord for results!'
+  }
+};
 
 function isHallLocked(key) {
   return Boolean(key && Object.hasOwn(LOCKED_HALLS, key) && !(LOCKED_HALLS[key].adminPreview && discordUser?.isAdmin));
